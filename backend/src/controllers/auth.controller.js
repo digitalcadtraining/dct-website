@@ -8,7 +8,8 @@ const jwt = require("jsonwebtoken");
 const { prisma } = require("../config/db");
 const { sendOtp, verifyOtp } = require("../services/otp.service");
 const { success, error } = require("../utils/response");
-const { normalizePhone, hashString } = require("../utils/helpers");
+const { hashString } = require("../utils/helpers");
+const { otpIdentity, storedIdentity, findIdentityUser, matchingUsers, parsePhone } = require("../utils/phoneIdentity");
 const { ROLES, REFRESH_TOKEN_EXPIRES_MS } = require("../config/constants");
 
 function normalizeRole(role) {
@@ -63,15 +64,12 @@ const sendOtpHandler = async (req, res, next) => {
     if (!phone || !purpose)
       return error(res, 400, "Phone and purpose are required.");
 
-    const normalizedPhone = normalizePhone(phone);
+    const normalizedPhone = otpIdentity(phone, purpose);
     if (purpose === "STUDENT_REGISTER" || purpose === "TUTOR_REGISTER") {
-      const existing = await prisma.user.findUnique({
-        where: { phone: normalizedPhone },
-      });
-      if (existing) return error(res, 409, "Phone number already registered.");
+      const existing = await matchingUsers(prisma, parsePhone(normalizedPhone));
+      if (existing.length) return error(res, 409, "Phone number already registered.");
     }
-
-    const result = await sendOtp(normalizedPhone, purpose);
+    const result = await sendOtp(purpose === "PASSWORD_RESET" ? "+" + normalizedPhone : normalizedPhone, purpose);
     const responseData =
       process.env.NODE_ENV === "development" ? { dev_otp: result.otp } : null;
     return success(res, 200, "OTP sent successfully.", responseData);
@@ -86,8 +84,8 @@ const verifyOtpHandler = async (req, res, next) => {
     if (!phone || !otp || !purpose)
       return error(res, 400, "Phone, OTP, and purpose are required.");
 
-    const normalizedPhone = normalizePhone(phone);
-    const result = await verifyOtp(normalizedPhone, otp, purpose);
+    const normalizedPhone = otpIdentity(phone, purpose);
+    const result = await verifyOtp(purpose === "PASSWORD_RESET" ? "+" + normalizedPhone : normalizedPhone, otp, purpose);
     if (!result.valid) return error(res, 400, result.message);
 
     const phoneToken = jwt.sign(
@@ -115,113 +113,49 @@ const registerStudent = async (req, res) => {
 const forgotPassword = async (req, res, next) => {
   try {
     const { email_or_phone } = req.body;
-    if (!email_or_phone) return error(res, 400, "Email or phone is required.");
-
-    const isPhone = /^\d+$/.test(
-      String(email_or_phone).replace(/[\s\-\+]/g, ""),
-    );
-    let user;
-
-    if (isPhone) {
-      const normalizedPhone = normalizePhone(email_or_phone);
-      const digits = String(email_or_phone).replace(/\D/g, "");
-
-      user = await prisma.user.findFirst({
-        where: {
-          OR: [
-            { phone: normalizedPhone },
-            { phone: `91${normalizedPhone}` },
-            { phone: digits },
-          ],
-        },
-      });
-    } else {
-      user = await prisma.user.findUnique({
-        where: { email: email_or_phone.toLowerCase() },
-      });
+    if (typeof email_or_phone !== "string" || !email_or_phone.trim()) return error(res, 400, "Email or phone is required.");
+    const user = await findIdentityUser(prisma, email_or_phone);
+    const identity = user && storedIdentity(user);
+    if (!user || !user.is_active || !identity) {
+      return error(res, 404, "No active account found with this email or phone. Contact support if your registered number has changed.");
     }
-
-    if (!user || !user.is_active) {
-      return error(
-        res,
-        404,
-        "No active account found with this email or phone.",
-      );
-    }
-
-    await sendOtp(user.phone, "PASSWORD_RESET");
-
-    return success(res, 200, "OTP sent successfully on WhatsApp.", {
-      phone: user.phone,
-    });
-  } catch (err) {
-    next(err);
-  }
+    const phone = "+" + identity.full;
+    await sendOtp(phone, "PASSWORD_RESET");
+    return success(res, 200, "OTP sent successfully on WhatsApp.", { phone });
+  } catch (err) { next(err); }
 };
 
 const resetPassword = async (req, res, next) => {
   try {
     const { phone, otp, new_password } = req.body;
-
-    if (!phone || !otp || !new_password) {
-      return error(res, 400, "Phone, OTP and new password are required.");
+    if (typeof phone !== "string" || !/^\d{6}$/.test(String(otp || "")) || typeof new_password !== "string") {
+      return error(res, 400, "Phone, 6-digit OTP and new password are required.");
     }
-
-    if (String(new_password).length < 6) {
-      return error(res, 400, "Password must be at least 6 characters.");
+    if (new_password.length < 6 || Buffer.byteLength(new_password, "utf8") > 72) {
+      return error(res, 400, "Password must be at least 6 characters and at most 72 UTF-8 bytes.");
     }
-
-    const normalizedPhone = normalizePhone(phone);
-
-    const result = await verifyOtp(normalizedPhone, otp, "PASSWORD_RESET");
+    const user = await findIdentityUser(prisma, phone);
+    const identity = user && storedIdentity(user);
+    if (!user || !user.is_active || !identity) return error(res, 400, "Unable to verify this account. Request a new OTP.");
+    const result = await verifyOtp("+" + identity.full, otp, "PASSWORD_RESET");
     if (!result.valid) return error(res, 400, result.message);
-
     const passwordHash = await bcrypt.hash(new_password, 10);
-
-    const user = await prisma.user.findFirst({
-      where: {
-        OR: [
-          { phone: normalizedPhone },
-          { phone: `91${normalizedPhone}` },
-          { phone: String(phone).replace(/\D/g, "") },
-        ],
-      },
-    });
-
-    if (!user) {
-      return error(res, 404, "Account not found.");
-    }
-
-    await prisma.user.update({
-      where: { id: user.id },
+    const updated = await prisma.user.updateMany({
+      where: { id: user.id, phone: user.phone, is_active: true, password_hash: user.password_hash },
       data: { password_hash: passwordHash },
     });
-
+    if (!updated.count) return error(res, 409, "Account details changed. Request a new OTP.");
     return success(res, 200, "Password reset successfully. Please login.");
-  } catch (err) {
-    next(err);
-  }
+  } catch (err) { next(err); }
 };
+
 const login = async (req, res, next) => {
   try {
     const { email_or_phone, password } = req.body;
-    if (!email_or_phone || !password)
+    if (typeof email_or_phone !== "string" || !email_or_phone.trim() || typeof password !== "string" || !password)
       return error(res, 400, "Email/phone and password are required.");
 
-    const isPhone = /^\d+$/.test(email_or_phone.replace(/[\s\-\+]/g, ""));
-    const user = isPhone
-      ? await prisma.user.findFirst({
-          where: {
-            OR: [
-              { phone: normalizePhone(email_or_phone) },
-              { phone: `91${normalizePhone(email_or_phone)}` },
-              { phone: String(email_or_phone).replace(/\D/g, "") },
-            ],
-          },
-        })
-      : await prisma.user.findUnique({
-          where: { email: email_or_phone.toLowerCase() },
-        });
+    const user = await findIdentityUser(prisma, email_or_phone);
 
     if (!user) return error(res, 401, "Invalid credentials.");
     if (!user.is_active)

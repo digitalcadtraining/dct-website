@@ -173,7 +173,7 @@ async function startRegistrationPayment(req, res, next) {
       return error(res, 400, "Phone verification expired. Please verify OTP again.");
     }
 
-    const normalizedPhone = normalizePhone(phone);
+    const normalizedPhone = require("../utils/phoneIdentity").requireIndianPhone(phone);
     const normalizedEmail = String(email || "").trim().toLowerCase();
 
     if (decoded.phone !== normalizedPhone || decoded.purpose !== "STUDENT_REGISTER") {

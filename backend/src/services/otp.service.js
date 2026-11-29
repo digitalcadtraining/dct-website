@@ -10,7 +10,9 @@
  */
 
 const { prisma } = require("../config/db");
-const { hashString, normalizePhone } = require("../utils/helpers");
+const { hashString } = require("../utils/helpers");
+const { otpIdentity } = require("../utils/phoneIdentity");
+const { randomInt } = require("node:crypto");
 const {
   OTP_LENGTH,
   OTP_EXPIRES_MINUTES,
@@ -21,12 +23,7 @@ function isDevOtpMode() {
   return String(process.env.OTP_DEV_MODE || "").toLowerCase() === "true";
 }
 
-function getAiSensyDestination(phone) {
-  const normalizedPhone = normalizePhone(phone);
-  return `91${normalizedPhone}`;
-}
-
-async function sendViaAiSensy(phone, otp) {
+async function sendViaAiSensy(destination, otp) {
   const apiKey = process.env.AISENSY_API_KEY;
   const campaignName = process.env.AISENSY_CAMPAIGN_NAME;
   const apiUrl =
@@ -40,8 +37,6 @@ async function sendViaAiSensy(phone, otp) {
   if (!campaignName) {
     throw new Error("AISENSY_CAMPAIGN_NAME is missing in backend .env");
   }
-
-  const destination = getAiSensyDestination(phone);
 
   const body = {
     apiKey,
@@ -79,8 +74,7 @@ async function sendViaAiSensy(phone, otp) {
     },
   };
 
-  console.log("AiSensy sending to:", destination);
-  console.log("AiSensy campaign:", campaignName);
+  console.log("AiSensy OTP request for campaign:", campaignName);
 
   const response = await fetch(apiUrl, {
     method: "POST",
@@ -116,13 +110,13 @@ async function sendViaAiSensy(phone, otp) {
     );
   }
 
-  console.log("AiSensy OTP response:", JSON.stringify(data, null, 2));
+  console.log("AiSensy OTP accepted");
   return data;
 }
 
 const sendOtp = async (phone, purpose) => {
-  const normalizedPhone = normalizePhone(phone);
-  const otp = String(Math.floor(100000 + Math.random() * 900000));
+  const normalizedPhone = otpIdentity(phone, purpose);
+  const otp = String(randomInt(100000, 1000000));
   const expiresAt = new Date(Date.now() + OTP_EXPIRES_MINUTES * 60 * 1000);
 
   await prisma.otpVerification.updateMany({
@@ -146,12 +140,12 @@ const sendOtp = async (phone, purpose) => {
     return { success: true, otp };
   }
 
-  await sendViaAiSensy(normalizedPhone, otp);
+  await sendViaAiSensy(purpose === "PASSWORD_RESET" ? normalizedPhone : `91${normalizedPhone}`, otp);
   return { success: true };
 };
 
 const verifyOtp = async (phone, otp, purpose) => {
-  const normalizedPhone = normalizePhone(phone);
+  const normalizedPhone = otpIdentity(phone, purpose);
 
   const record = await prisma.otpVerification.findFirst({
     where: {
@@ -170,20 +164,17 @@ const verifyOtp = async (phone, otp, purpose) => {
     };
   }
 
+  if (Number(record.attempts || 0) >= OTP_MAX_ATTEMPTS) return { valid: false, message: "Too many wrong attempts. Please request a new OTP." };
   const attemptsAfterThisTry = Number(record.attempts || 0) + 1;
-
-  await prisma.otpVerification.update({
-    where: { id: record.id },
-    data: { attempts: { increment: 1 } },
+  const correct = record.otp === hashString(String(otp));
+  const consumed = await prisma.otpVerification.updateMany({
+    where: { id: record.id, is_used: false, expires_at: { gt: new Date() }, attempts: Number(record.attempts || 0) },
+    data: { attempts: { increment: 1 }, is_used: correct || attemptsAfterThisTry >= OTP_MAX_ATTEMPTS },
   });
+  if (!consumed.count) return { valid: false, message: "OTP expired or already used. Please request a new one." };
 
   if (record.otp !== hashString(String(otp))) {
     if (attemptsAfterThisTry >= OTP_MAX_ATTEMPTS) {
-      await prisma.otpVerification.update({
-        where: { id: record.id },
-        data: { is_used: true },
-      });
-
       return {
         valid: false,
         message: "Too many wrong attempts. Please request a new OTP.",
@@ -196,11 +187,6 @@ const verifyOtp = async (phone, otp, purpose) => {
       message: `Incorrect OTP. ${remaining} attempt(s) remaining.`,
     };
   }
-
-  await prisma.otpVerification.update({
-    where: { id: record.id },
-    data: { is_used: true },
-  });
 
   return { valid: true };
 };

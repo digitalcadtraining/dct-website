@@ -3,12 +3,14 @@ import { Link, useNavigate } from "react-router-dom";
 import { authApi } from "../../services/api.js";
 import { Input, Button } from "../../components/ui/index.jsx";
 import AuthHero from "../../components/shared/AuthHero.jsx";
+import StudentIdentityInput, { loginIdentifier } from "../../components/shared/StudentIdentityInput.jsx";
 import { motion } from "framer-motion";
 
 export default function ForgotPasswordPage() {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [emailOrPhone, setEmailOrPhone] = useState("");
+  const [country, setCountry] = useState("IN");
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -28,7 +30,7 @@ export default function ForgotPasswordPage() {
 
     setLoading(true);
     try {
-      const res = await authApi.forgotPassword(emailOrPhone.trim());
+      const res = await authApi.forgotPassword(loginIdentifier(emailOrPhone, country));
       const resetPhone = res.data?.phone || "";
       setPhone(resetPhone);
       setStep(2);
@@ -45,7 +47,7 @@ export default function ForgotPasswordPage() {
     setErr("");
     setMsg("");
 
-    if (!otp.trim()) return setErr("Please enter OTP.");
+    if (!/^\d{6}$/.test(otp.trim())) return setErr("Please enter the 6-digit OTP.");
     if (!newPassword) return setErr("Please enter new password.");
     if (newPassword.length < 6) return setErr("Password must be at least 6 characters.");
     if (newPassword !== confirmPassword) return setErr("Passwords do not match.");
@@ -93,13 +95,7 @@ export default function ForgotPasswordPage() {
 
           {step === 1 ? (
             <form onSubmit={sendResetOtp} className="space-y-4">
-              <Input
-                label="Email or Phone"
-                type="text"
-                placeholder="Registered email or mobile number"
-                value={emailOrPhone}
-                onChange={(e) => setEmailOrPhone(e.target.value)}
-              />
+              <StudentIdentityInput value={emailOrPhone} onChange={setEmailOrPhone} country={country} onCountryChange={setCountry} disabled={loading} />
 
               {err && <Alert type="error" text={err} />}
               {msg && <Alert type="success" text={msg} />}

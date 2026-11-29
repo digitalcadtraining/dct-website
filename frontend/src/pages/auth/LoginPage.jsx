@@ -4,12 +4,14 @@ import { useAuth } from "../../context/AuthContext.jsx";
 import { authApi } from "../../services/api.js";
 import { Input, Button } from "../../components/ui/index.jsx";
 import AuthHero from "../../components/shared/AuthHero.jsx";
+import StudentIdentityInput, { loginIdentifier } from "../../components/shared/StudentIdentityInput.jsx";
 import { motion } from "framer-motion";
 
 export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const [emailOrPhone, setEmailOrPhone] = useState("");
+  const [country, setCountry] = useState("IN");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
@@ -25,7 +27,7 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const res = await authApi.login(emailOrPhone, password);
+      const res = await authApi.login(loginIdentifier(emailOrPhone, country), password);
       const role = String(res.data?.user?.role || "student").toLowerCase();
 
       if (role === "admin") return setErr("Please use the admin login portal.");
@@ -67,7 +69,7 @@ export default function LoginPage() {
           <p className="text-sm text-dct-lightgray text-center mb-6">Sign in to continue learning</p>
 
           <form onSubmit={handleLogin} className="space-y-4">
-            <Input label="Email or Phone" type="text" placeholder="Email or mobile number" value={emailOrPhone} onChange={(e) => setEmailOrPhone(e.target.value)} />
+            <StudentIdentityInput value={emailOrPhone} onChange={setEmailOrPhone} country={country} onCountryChange={setCountry} disabled={loading} />
             <Input label="Password" type="password" placeholder="Your password" value={password} onChange={(e) => setPassword(e.target.value)} />
 
             {err && <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3"><p className="text-red-600 text-sm text-center">{err}</p></div>}

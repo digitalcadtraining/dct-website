@@ -1,7 +1,7 @@
 const bcrypt = require("bcryptjs");
 const { prisma } = require("../config/db");
 const { success, error } = require("../utils/response");
-const { normalizePhone } = require("../utils/helpers");
+const { requireIndianPhone, parseForCountry, matchingUsers } = require("../utils/phoneIdentity");
 const {
   COUNTRIES, validateInternationalStudent, getUsdReferenceRate,
 } = require("../services/internationalStudent.service");
@@ -260,23 +260,24 @@ async function createManualRegistration(req, res, next) {
     }
 
     const normalizedEmail = String(email).trim().toLowerCase();
-    // India's existing 10-digit phone flow is deliberately untouched.
+    // Preserve Indian storage; normalize new international numbers without truncating.
     const foreignProfile = validateInternationalStudent({
       student_type, country_code, time_zone, phone,
     });
-    const normalizedPhone = foreignProfile
-      ? foreignProfile.normalized_phone
-      : normalizePhone(phone);
+    const identity = parseForCountry(phone, foreignProfile?.country_code || "IN");
+    if (!identity) return error(res, 400, "Enter a valid phone number for the selected country.");
+    const normalizedPhone = foreignProfile ? identity.storage : requireIndianPhone(phone);
 
-    const [existingEmail, existingPhone] = await Promise.all([
+    const [existingEmail, existingPhone, legacyMatches] = await Promise.all([
       prisma.user.findUnique({ where: { email: normalizedEmail } }),
       prisma.user.findUnique({ where: { phone: normalizedPhone } }),
+      matchingUsers(prisma, identity),
     ]);
 
     if (existingEmail) {
       return error(res, 409, "Email is already registered.");
     }
-    if (existingPhone) {
+    if (existingPhone || legacyMatches.length) {
       return error(res, 409, "Phone number is already registered.");
     }
 
@@ -435,6 +436,7 @@ async function feeTracker(req, res, next) {
         phone: true,
         is_active: true,
         created_at: true,
+        international_profile: { select: { country_code: true, dial_code: true } },
         enrollments: {
           orderBy: { enrolled_at: "desc" },
           include: {

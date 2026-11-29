@@ -34,7 +34,7 @@ const submitApplication = async (req, res, next) => {
     try { decoded = jwt.verify(phone_token, process.env.JWT_ACCESS_SECRET); }
     catch { return error(res, 400, "Phone verification expired. Please verify OTP again."); }
 
-    const normalizedPhone = normalizePhone(phone);
+    const normalizedPhone = require("../utils/phoneIdentity").requireIndianPhone(phone);
     if (decoded.phone !== normalizedPhone || decoded.purpose !== "TUTOR_REGISTER") {
       return error(res, 400, "Invalid phone verification token.");
     }

@@ -14,6 +14,7 @@ import { adminApi } from "../../services/api.js";
 import { cadToolAccessApi } from "../../services/cadToolAccessApi.js";
 import { manualRegistrationApi } from "../../services/manualRegistrationApi.js";
 import { studentMoney } from "../../utils/internationalDisplay.js";
+import EditStudentProfileModal from "../../components/shared/EditStudentProfileModal.jsx";
 
 const money = (v) => `₹${Number(v || 0).toLocaleString("en-IN")}`;
 
@@ -988,11 +989,11 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
                   onChange={(e) =>
                     update(
                       "phone",
-                      e.target.value.replace(/\D/g, "").slice(0, 10),
+                      e.target.value,
                     )
                   }
                   className="mt-1 h-11 w-full rounded-xl border border-gray-200 px-3 text-sm"
-                  placeholder="10-digit WhatsApp number"
+                  placeholder="10-digit WhatsApp number or +91 number"
                 />
               )}
             </label>
@@ -1231,6 +1232,7 @@ function BatchGroup({
   onManageCadAccess,
   onManualEnrollment,
   onChangeBatch,
+  onEditProfile,
   savingPaymentId,
 }) {
   const [open, setOpen] = useState(false);
@@ -1511,6 +1513,7 @@ function BatchGroup({
                         <p className="text-xs font-black text-dct-dark">
                           {student.name}
                         </p>
+                        <button type="button" onClick={() => onEditProfile(student)} className="mt-1 text-[11px] font-semibold text-dct-primary hover:underline">Edit details</button>
 
                         <div className="mt-1 flex flex-wrap items-center gap-1 text-[10px] text-gray-500">
                           <span>{student.phone}</span>
@@ -1684,6 +1687,7 @@ export default function AdminStudents() {
   const [cadAccessTarget, setCadAccessTarget] = useState(null);
   const [manualEnrollmentTarget, setManualEnrollmentTarget] = useState(null);
   const [changeBatchTarget, setChangeBatchTarget] = useState(null);
+  const [editProfileTarget, setEditProfileTarget] = useState(null);
 
   const load = async (silent = false) => {
     if (!silent) {
@@ -1883,6 +1887,7 @@ export default function AdminStudents() {
 
   return (
     <AppShell>
+      {editProfileTarget && <EditStudentProfileModal student={editProfileTarget} onClose={() => setEditProfileTarget(null)} onSaved={async () => { setEditProfileTarget(null); await load(true); }} />}
       {emiTarget && (
         <EmiEditor
           target={emiTarget}
@@ -1993,6 +1998,7 @@ export default function AdminStudents() {
                 onManageCadAccess={setCadAccessTarget}
                 onManualEnrollment={setManualEnrollmentTarget}
                 onChangeBatch={setChangeBatchTarget}
+                onEditProfile={setEditProfileTarget}
                 savingPaymentId={savingPaymentId}
               />
             ))}
