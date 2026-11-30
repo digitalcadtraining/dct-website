@@ -1,12 +1,13 @@
 const {prisma}=require('../config/db');
 const {success,error}=require('../utils/response');
 const {parseForCountry,matchingUsers}=require('../utils/phoneIdentity');
-const {indianDestination,whatsappPolicy}=require('../utils/whatsappAdminPolicy');
+const {whatsappPolicy}=require('../utils/whatsappAdminPolicy');
 
 async function inspect(db,id) {
-  const student=await db.user.findFirst({where:{id,role:'STUDENT'},select:{id:true,name:true,phone:true,is_active:true,international_profile:{select:{country_code:true}}}});
+  const student=await db.user.findFirst({where:{id,role:'STUDENT'},select:{id:true,name:true,phone:true,is_active:true,international_profile:{select:{country_code:true,dial_code:true}}}});
   if(!student)return null;
-  const destination=indianDestination(student);
+  const [canonical]=await db.$queryRaw`SELECT public.dct_whatsapp_destination(${student.phone}::text,${student.international_profile?.country_code??null}::text,${student.international_profile?.dial_code??null}::text) AS destination`;
+  const destination=canonical?.destination??null;
   const [eligibility,consents,invitations]=await Promise.all([
     db.$queryRaw`SELECT public.dct_mission_can_activate(${id}::text) AS eligible`,
     db.$queryRaw`SELECT destination, consented_at, consent_source, revoked_at FROM public.dct_whatsapp_consent WHERE student_id=${id}`,
@@ -14,7 +15,7 @@ async function inspect(db,id) {
   ]);
   let conflict=false;
   if(destination){
-    const identity=parseForCountry(destination,'IN');
+    const identity=parseForCountry(destination,student.international_profile?.country_code||'IN');
     const [users,otherConsent,otherQueue]=await Promise.all([
       matchingUsers(db,identity),
       db.$queryRaw`SELECT student_id FROM public.dct_whatsapp_consent WHERE destination=${destination} AND student_id<>${id} LIMIT 1`,
@@ -23,7 +24,8 @@ async function inspect(db,id) {
     conflict=users.length!==1||users[0].id!==id||otherConsent.length>0||otherQueue.length>0;
   }
   return {student_name:student.name,student_id:id,registered_phone:student.phone,international:Boolean(student.international_profile),
-    ...whatsappPolicy({student,eligible:eligibility[0]?.eligible,consent:consents[0],invitation:invitations[0],conflict})};
+    country_code:student.international_profile?.country_code||'IN',
+    ...whatsappPolicy({student,destination,eligible:eligibility[0]?.eligible,consent:consents[0],invitation:invitations[0],conflict})};
 }
 async function getStudentWhatsApp(req,res,next){
   try{

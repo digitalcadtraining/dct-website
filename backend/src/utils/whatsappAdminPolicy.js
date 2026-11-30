@@ -8,8 +8,8 @@ function indianDestination(student) {
   if(/^\+91[6-9]\d{9}$/.test(p)) return p;
   return null;
 }
-function whatsappPolicy({student,eligible,consent,invitation,conflict=false}) {
-  const destination=indianDestination(student);
+// Production supplies the canonical destination from the shared database validator.
+function whatsappPolicy({student,eligible,consent,invitation,conflict=false,destination=indianDestination(student)}) {
   const active=!!(consent&&destination&&consent.destination===destination&&!consent.revoked_at);
   const stopped=!!((consent?.revoked_at&&consent.destination===destination)||
     (invitation?.status==='DECLINED'&&invitation.destination===destination));

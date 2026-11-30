@@ -15,3 +15,19 @@ test('opt-outs block manual activation and new invitations',()=>{for(const over 
 test('invalid, international, duplicate, inactive and ineligible records blocked',()=>{for(const over of [{student:{...student,phone:'123'}},{student:{...student,international_profile:{country_code:'MY'}}},{conflict:true},{student:{...student,is_active:false}},{eligible:false}]){const p=policy(over);assert.equal(p.can_activate,false);assert.equal(p.can_queue,false);}});
 test('existing invitation cannot be queued twice',()=>{for(const status of ['QUEUED','RESERVED','ACCEPTED','NEEDS_REVIEW','CANCELLED'])assert.equal(policy({invitation:{destination:dest,status}}).can_queue,false);});
 test('corrected number requires fresh consent, not inherited consent',()=>{const p=policy({consent:{destination:'+919876543211',revoked_at:new Date()}});assert.equal(p.status,'NUMBER_CHANGED');assert.equal(p.can_activate,true);assert.equal(p.can_queue,false);});
+
+test('database-validated international destinations enable the same controls',()=>{
+ for(const [country,destination] of [['MY','+60123456789'],['ID','+6281234567890']]){
+   const p=policy({student:{...student,international_profile:{country_code:country}},destination});
+   assert.equal(p.destination,destination);assert.equal(p.can_activate,true);assert.equal(p.can_queue,true);
+ }
+});
+test('international opt-out and conflict still block both actions',()=>{
+ const destination='+60123456789';
+ for(const extra of [{conflict:true},{consent:{destination,revoked_at:new Date()}},{invitation:{destination,status:'DECLINED'}}]){
+  const p=policy({destination,...extra});assert.equal(p.can_activate,false);assert.equal(p.can_queue,false);
+ }
+});
+test('explicit null from database validator overrides legacy fallback',()=>{
+ const p=policy({destination:null});assert.equal(p.status,'NUMBER_HOLD');assert.equal(p.can_activate,false);assert.equal(p.can_queue,false);
+});

@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {adminApi} from '../../services/api.js';
-const labels={ACTIVE:'Activated',NOT_ACTIVATED:'Not activated',STOPPED:'Stopped — fresh student YES required',NUMBER_CHANGED:'Number changed — verify fresh permission',NUMBER_HOLD:'Invalid or international number — on hold',NUMBER_CONFLICT:'Number linked to another account'};
+const labels={ACTIVE:'Activated',NOT_ACTIVATED:'Not activated',STOPPED:'Stopped — fresh student YES required',NUMBER_CHANGED:'Number changed — verify fresh permission',NUMBER_HOLD:'Invalid or unsupported number — on hold',NUMBER_CONFLICT:'Number linked to another account'};
 const sources=[['WHATSAPP_REPLY','Student WhatsApp reply'],['ADMISSION_CONVERSATION','Admission conversation'],['SIGNED_CONSENT','Written consent'],['PHONE_CONVERSATION','Phone conversation']];
 export default function StudentWhatsAppModal({student,onClose}){
  const [data,setData]=useState(null),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[err,setErr]=useState(''),[msg,setMsg]=useState('');
@@ -23,12 +23,13 @@ export default function StudentWhatsAppModal({student,onClose}){
    {loading?<p className="mt-4 text-sm text-gray-500">Checking live status…</p>:data&&<>
      <div className="mt-4 space-y-2 rounded-xl bg-gray-50 p-3 text-sm">
        <div className="flex justify-between gap-3"><span>Registered number</span><strong>{data.destination||data.registered_phone||'Unavailable'}</strong></div>
+       <div className="flex justify-between gap-3"><span>Country</span><strong>{data.country_code||'IN'}</strong></div>
        <div className="flex justify-between gap-3"><span>Updates</span><strong className={data.status==='ACTIVE'?'text-green-700':'text-amber-700'}>{labels[data.status]||data.status}</strong></div>
        <div className="flex justify-between gap-3"><span>Upcoming paid batch</span><strong>{data.eligible?'Eligible':'Not eligible'}</strong></div>
        <div className="flex justify-between gap-3"><span>Invitation</span><strong>{data.invitation_status||'Not queued'}</strong></div>
        {data.consented_at&&<div className="text-xs text-gray-500">Last consent: {new Date(data.consented_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST</div>}
      </div>
-     {data.status==='NUMBER_HOLD'&&<p className="mt-3 text-xs text-amber-700">Use Edit details to correct an Indian number. International notifications remain on hold.</p>}
+     {data.status==='NUMBER_HOLD'&&<p className="mt-3 text-xs text-amber-700">Check the registered phone and country profile. The number must match the supported country and use a valid international format.</p>}
      {data.status==='STOPPED'&&<p className="mt-3 text-xs text-amber-700">Respect the previous opt-out. The student must activate again through their own YES response.</p>}
      {(data.can_activate||data.can_queue)&&<div className="mt-4 space-y-3 rounded-xl border border-gray-200 p-3 text-sm">
        <p className="font-semibold">Verify permission for this exact number</p>
