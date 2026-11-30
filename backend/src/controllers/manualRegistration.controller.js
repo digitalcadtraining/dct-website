@@ -245,6 +245,7 @@ async function createManualRegistration(req, res, next) {
       student_type,
       country_code,
       time_zone,
+      whatsapp_invitation_permission,
     } = req.body;
 
     if (!name || !email || !phone || !password || !batch_id) {
@@ -391,6 +392,18 @@ async function createManualRegistration(req, res, next) {
           where: { code: pricing.discount_code, is_active: true },
           data: { used_count: { increment: 1 } },
         });
+      }
+
+      // Permission for ONE invitation is separate from recurring update consent.
+      // Existing registration behaviour is unchanged when the checkbox is not selected.
+      if (whatsapp_invitation_permission === true && !foreignProfile &&
+          registrationAmount > 0 && batch.course?.slug === "plastic-product-design") {
+        await tx.$executeRaw`
+          INSERT INTO public.dct_whatsapp_onboarding
+            (student_id, destination, permission_by)
+          VALUES (${student.id}, ${"+" + identity.full}, ${req.user.id})
+          ON CONFLICT DO NOTHING
+        `;
       }
 
       return { student, enrollment };

@@ -701,6 +701,7 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
     phone: "",
     password: "",
     student_type: "INDIAN",
+    whatsapp_invitation_permission: false,
     country_code: "",
     time_zone: "",
     coupon_code: "",
@@ -737,7 +738,7 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
   const chooseStudentType = (type) => {
     setError("");
     setForm((current) => ({
-      ...current, student_type: type, country_code: "", time_zone: "", phone: "",
+      ...current, student_type: type, country_code: "", time_zone: "", phone: "", whatsapp_invitation_permission: false,
     }));
   };
 
@@ -755,7 +756,7 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
   const update = (key, value) => {
     setError("");
     setSuccessMessage("");
-    setForm((current) => ({ ...current, [key]: value }));
+    setForm((current) => ({ ...current, [key]: value, ...(key === "phone" ? { whatsapp_invitation_permission: false } : {}) }));
   };
 
   const calculate = async (couponCode = form.coupon_code) => {
@@ -848,6 +849,7 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
         coupon_code: form.coupon_code.trim(),
         registration_amount: Number(form.registration_amount || 0),
         payment_ref: form.payment_ref.trim(),
+        whatsapp_invitation_permission: !isForeign && form.whatsapp_invitation_permission === true,
         ...(isForeign ? {
           student_type: "FOREIGN",
           country_code: form.country_code,
@@ -1142,6 +1144,15 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
         </div>
 
         <div className="border-t border-gray-100 p-5">
+          {!isForeign && Number(form.registration_amount || 0) > 0 && (
+            <label className="mb-4 flex items-start gap-3 rounded-xl border border-gray-200 bg-gray-50 p-3 text-sm text-dct-dark">
+              <input type="checkbox" className="mt-1 shrink-0" checked={form.whatsapp_invitation_permission}
+                onChange={(e) => update("whatsapp_invitation_permission", e.target.checked)} />
+              <span>Student has agreed to receive one DCT WhatsApp invitation about training updates.
+                <span className="mt-1 block text-xs text-gray-500">For eligible upcoming Plastic Product Design students. Check only after confirming their number and permission. Daily messages require the student's YES reply.</span>
+              </span>
+            </label>
+          )}
           <button
             type="submit"
             disabled={
