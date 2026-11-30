@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import AppShell from "../../components/layout/AppShell.jsx";
 import { PageWrapper } from "../../components/ui/index.jsx";
 import { batchApi, prerequisiteApi } from "../../services/api.js";
+import { resumeCatiaLesson } from "../../utils/catiaResume.mjs";
 
 const C = {
   blue: "#024981",
@@ -362,7 +363,7 @@ function CatiaBasicsPanel() {
 
         return lessonStillExists
           ? currentLessonId
-          : catia?.lessons?.[0]?.id || "";
+          : resumeCatiaLesson(catia?.lessons)?.id || "";
       });
     } catch (e) {
       setErr(e.message || "Failed to load prerequisite videos.");

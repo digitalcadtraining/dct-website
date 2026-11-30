@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, useLocation, Link } from "react-router-dom";
+import { catiaLoginDestination } from "../../utils/catiaResume.mjs";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { authApi } from "../../services/api.js";
 import { Input, Button } from "../../components/ui/index.jsx";
@@ -10,6 +11,7 @@ import { motion } from "framer-motion";
 export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [emailOrPhone, setEmailOrPhone] = useState("");
   const [country, setCountry] = useState("IN");
   const [password, setPassword] = useState("");
@@ -35,7 +37,7 @@ export default function LoginPage() {
       if (role !== "student") return setErr("This login is only for students.");
 
       login(res.data, role);
-      navigate("/student/courses", { replace: true });
+      navigate(catiaLoginDestination(location.state?.from), { replace: true });
     } catch (e) {
       setErr(e.message || "Login failed. Please check your credentials.");
     } finally {
