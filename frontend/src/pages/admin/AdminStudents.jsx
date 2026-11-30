@@ -15,6 +15,7 @@ import { cadToolAccessApi } from "../../services/cadToolAccessApi.js";
 import { manualRegistrationApi } from "../../services/manualRegistrationApi.js";
 import { studentMoney } from "../../utils/internationalDisplay.js";
 import EditStudentProfileModal from "../../components/shared/EditStudentProfileModal.jsx";
+import StudentWhatsAppModal from "../../components/shared/StudentWhatsAppModal.jsx";
 import { normalizeAdminIndianPhone } from "../../components/shared/adminRegistrationPhone.mjs";
 
 const money = (v) => `₹${Number(v || 0).toLocaleString("en-IN")}`;
@@ -1270,6 +1271,7 @@ function BatchGroup({
   onManualEnrollment,
   onChangeBatch,
   onEditProfile,
+  onManageWhatsApp,
   savingPaymentId,
 }) {
   const [open, setOpen] = useState(false);
@@ -1550,7 +1552,10 @@ function BatchGroup({
                         <p className="text-xs font-black text-dct-dark">
                           {student.name}
                         </p>
-                        <button type="button" onClick={() => onEditProfile(student)} className="mt-1 text-[11px] font-semibold text-dct-primary hover:underline">Edit details</button>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                          <button type="button" onClick={() => onEditProfile(student)} className="text-[11px] font-semibold text-dct-primary hover:underline">Edit details</button>
+                          <button type="button" onClick={() => onManageWhatsApp(student)} className="text-[11px] font-semibold text-green-700 hover:underline">WhatsApp Updates</button>
+                        </div>
 
                         <div className="mt-1 flex flex-wrap items-center gap-1 text-[10px] text-gray-500">
                           <span>{student.phone}</span>
@@ -1725,6 +1730,7 @@ export default function AdminStudents() {
   const [manualEnrollmentTarget, setManualEnrollmentTarget] = useState(null);
   const [changeBatchTarget, setChangeBatchTarget] = useState(null);
   const [editProfileTarget, setEditProfileTarget] = useState(null);
+  const [whatsAppTarget, setWhatsAppTarget] = useState(null);
 
   const load = async (silent = false) => {
     if (!silent) {
@@ -1924,6 +1930,7 @@ export default function AdminStudents() {
 
   return (
     <AppShell>
+      {whatsAppTarget && <StudentWhatsAppModal student={whatsAppTarget} onClose={() => setWhatsAppTarget(null)} />}
       {editProfileTarget && <EditStudentProfileModal student={editProfileTarget} onClose={() => setEditProfileTarget(null)} onSaved={async () => { setEditProfileTarget(null); await load(true); }} />}
       {emiTarget && (
         <EmiEditor
@@ -2036,6 +2043,7 @@ export default function AdminStudents() {
                 onManualEnrollment={setManualEnrollmentTarget}
                 onChangeBatch={setChangeBatchTarget}
                 onEditProfile={setEditProfileTarget}
+                onManageWhatsApp={setWhatsAppTarget}
                 savingPaymentId={savingPaymentId}
               />
             ))}

@@ -519,6 +519,8 @@ export const adminApi = {
   students: (search) =>
     http(`/admin/students${toQuery({ search })}`, { role: "admin" }),
   updateStudentProfile: (id, data) => http(`/admin/students/${encodeURIComponent(id)}/profile`, { method: "PATCH", role: "admin", body: JSON.stringify(data) }),
+  studentWhatsApp: (id) => http(`/admin/students/${encodeURIComponent(id)}/whatsapp`, { role: "admin" }),
+  updateStudentWhatsApp: (id, data) => http(`/admin/students/${encodeURIComponent(id)}/whatsapp`, { method: "PATCH", role: "admin", body: JSON.stringify(data) }),
   manualEnrollmentBatches: () =>
     http("/admin/manual-enrollments/batches", {
       role: "admin",
