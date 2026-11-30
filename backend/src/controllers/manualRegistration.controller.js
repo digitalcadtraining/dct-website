@@ -1,7 +1,7 @@
 const bcrypt = require("bcryptjs");
 const { prisma } = require("../config/db");
 const { success, error } = require("../utils/response");
-const { requireIndianPhone, parseForCountry, matchingUsers } = require("../utils/phoneIdentity");
+const { parseForCountry, matchingUsers, confirmIndianRegistrationPhone } = require("../utils/phoneIdentity");
 const {
   COUNTRIES, validateInternationalStudent, getUsdReferenceRate,
 } = require("../services/internationalStudent.service");
@@ -246,6 +246,7 @@ async function createManualRegistration(req, res, next) {
       country_code,
       time_zone,
       whatsapp_invitation_permission,
+      phone_confirmation,
     } = req.body;
 
     if (!name || !email || !phone || !password || !batch_id) {
@@ -267,7 +268,7 @@ async function createManualRegistration(req, res, next) {
     });
     const identity = parseForCountry(phone, foreignProfile?.country_code || "IN");
     if (!identity) return error(res, 400, "Enter a valid phone number for the selected country.");
-    const normalizedPhone = foreignProfile ? identity.storage : requireIndianPhone(phone);
+    const normalizedPhone = foreignProfile ? identity.storage : confirmIndianRegistrationPhone(phone, phone_confirmation, whatsapp_invitation_permission === true);
 
     const [existingEmail, existingPhone, legacyMatches] = await Promise.all([
       prisma.user.findUnique({ where: { email: normalizedEmail } }),

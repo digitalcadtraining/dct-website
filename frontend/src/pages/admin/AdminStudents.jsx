@@ -15,6 +15,7 @@ import { cadToolAccessApi } from "../../services/cadToolAccessApi.js";
 import { manualRegistrationApi } from "../../services/manualRegistrationApi.js";
 import { studentMoney } from "../../utils/internationalDisplay.js";
 import EditStudentProfileModal from "../../components/shared/EditStudentProfileModal.jsx";
+import { normalizeAdminIndianPhone } from "../../components/shared/adminRegistrationPhone.mjs";
 
 const money = (v) => `₹${Number(v || 0).toLocaleString("en-IN")}`;
 
@@ -702,6 +703,7 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
     password: "",
     student_type: "INDIAN",
     whatsapp_invitation_permission: false,
+    phone_confirmation: "",
     country_code: "",
     time_zone: "",
     coupon_code: "",
@@ -718,6 +720,9 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
   const [usdQuote, setUsdQuote] = useState(null);
   const isForeign = form.student_type === "FOREIGN";
   const chosenCountry = countries.find((entry) => entry.code === form.country_code);
+  const indianPhone = isForeign ? null : normalizeAdminIndianPhone(form.phone);
+  const indianConfirmation = isForeign ? null : normalizeAdminIndianPhone(form.phone_confirmation);
+  const indianPhoneConfirmed = Boolean(indianPhone && indianPhone === indianConfirmation);
 
   useEffect(() => {
     if (!isForeign) return undefined;
@@ -738,7 +743,7 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
   const chooseStudentType = (type) => {
     setError("");
     setForm((current) => ({
-      ...current, student_type: type, country_code: "", time_zone: "", phone: "", whatsapp_invitation_permission: false,
+      ...current, student_type: type, country_code: "", time_zone: "", phone: "", phone_confirmation: "", whatsapp_invitation_permission: false,
     }));
   };
 
@@ -756,7 +761,7 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
   const update = (key, value) => {
     setError("");
     setSuccessMessage("");
-    setForm((current) => ({ ...current, [key]: value, ...(key === "phone" ? { whatsapp_invitation_permission: false } : {}) }));
+    setForm((current) => ({ ...current, [key]: value, ...(key === "phone" ? { phone_confirmation: "", whatsapp_invitation_permission: false } : key === "phone_confirmation" ? { whatsapp_invitation_permission: false } : {}) }));
   };
 
   const calculate = async (couponCode = form.coupon_code) => {
@@ -832,6 +837,10 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
       setError("Password must contain at least 6 characters.");
       return;
     }
+    if (!isForeign && !indianPhoneConfirmed) {
+      setError("Enter and confirm the correct 10-digit Indian WhatsApp number.");
+      return;
+    }
     if (isForeign && (!chosenCountry || !form.time_zone)) {
       setError("Select the foreign student's country and local time zone.");
       return;
@@ -843,7 +852,8 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
       await manualRegistrationApi.create({
         name: form.name.trim(),
         email: form.email.trim().toLowerCase(),
-        phone: form.phone.trim(),
+        phone: isForeign ? form.phone.trim() : indianPhone,
+        ...(!isForeign ? { phone_confirmation: indianConfirmation } : {}),
         password: form.password,
         batch_id: batch.id,
         coupon_code: form.coupon_code.trim(),
@@ -986,19 +996,34 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
                   />
                 </div>
               ) : (
-                <input
-                  value={form.phone}
-                  onChange={(e) =>
-                    update(
-                      "phone",
-                      e.target.value,
-                    )
-                  }
-                  className="mt-1 h-11 w-full rounded-xl border border-gray-200 px-3 text-sm"
-                  placeholder="10-digit WhatsApp number or +91 number"
-                />
+                <>
+                  <div className="mt-1 flex items-center gap-2">
+                    <span className="flex h-11 items-center rounded-xl bg-gray-100 px-3 text-sm font-bold">+91</span>
+                    <input type="tel" inputMode="tel" autoComplete="off" required
+                      value={form.phone} onChange={(e) => update("phone", e.target.value)}
+                      aria-invalid={Boolean(form.phone && !indianPhone)}
+                      className="h-11 min-w-0 flex-1 rounded-xl border border-gray-200 px-3 text-sm"
+                      placeholder="10-digit WhatsApp number" />
+                  </div>
+                  <span className={`mt-1 block text-xs ${indianPhone ? "text-green-700" : form.phone ? "text-red-600" : "text-gray-500"}`}>
+                    {indianPhone ? `Valid format: +91 ${indianPhone.slice(0,5)} ${indianPhone.slice(5)}` : "10 digits starting with 6, 7, 8 or 9. Spaces and country code are accepted."}
+                  </span>
+                </>
               )}
             </label>
+            {!isForeign && (
+              <label>
+                <span className="text-xs font-black uppercase text-gray-500">Confirm WhatsApp Number *</span>
+                <input type="tel" inputMode="tel" autoComplete="off" required
+                  value={form.phone_confirmation} onChange={(e) => update("phone_confirmation", e.target.value)}
+                  aria-invalid={Boolean(form.phone_confirmation && !indianPhoneConfirmed)}
+                  className="mt-1 h-11 w-full rounded-xl border border-gray-200 px-3 text-sm"
+                  placeholder="Re-enter number from admission conversation" />
+                <span className={`mt-1 block text-xs ${indianPhoneConfirmed ? "text-green-700" : form.phone_confirmation ? "text-red-600" : "text-gray-500"}`}>
+                  {indianPhoneConfirmed ? "Numbers match. Confirm this is the student's actual WhatsApp number." : form.phone_confirmation ? "Numbers do not match or the format is invalid." : "Cross-check against the student's original WhatsApp conversation."}
+                </span>
+              </label>
+            )}
             <label className="sm:col-span-2">
               <span className="text-xs font-black uppercase text-gray-500">
                 Login Password *
@@ -1146,7 +1171,7 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
         <div className="border-t border-gray-100 p-5">
           {!isForeign && Number(form.registration_amount || 0) > 0 && (
             <label className="mb-4 flex items-start gap-3 rounded-xl border border-gray-200 bg-gray-50 p-3 text-sm text-dct-dark">
-              <input type="checkbox" className="mt-1 shrink-0" checked={form.whatsapp_invitation_permission}
+              <input type="checkbox" className="mt-1 shrink-0" disabled={!indianPhoneConfirmed} checked={form.whatsapp_invitation_permission}
                 onChange={(e) => update("whatsapp_invitation_permission", e.target.checked)} />
               <span>Student has agreed to receive one DCT WhatsApp invitation about training updates.
                 <span className="mt-1 block text-xs text-gray-500">For eligible upcoming Plastic Product Design students. Check only after confirming their number and permission. Daily messages require the student's YES reply.</span>
@@ -1158,6 +1183,7 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
             disabled={
               saving ||
               loadingPrice ||
+              (!isForeign && !indianPhoneConfirmed) ||
               !preview ||
               Number(preview?.enrolled_price || 0) <= 0
             }

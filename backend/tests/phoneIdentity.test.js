@@ -49,3 +49,12 @@ test('All existing countries have a supported calling code and India is separate
  assert.equal(COUNTRIES.length,20);
  for(const c of COUNTRIES)assert.ok(/^\+\d{1,3}$/.test(c.dial_code));
 });
+
+test('admin invitation requires matching independently confirmed Indian number',()=>{
+ const {confirmIndianRegistrationPhone:confirm}=require('../src/utils/phoneIdentity');
+ assert.equal(confirm('98765 43210','+91 98765-43210',true),'9876543210');
+ assert.throws(()=>confirm('9876543210',undefined,true),/Both numbers must match/);
+ assert.throws(()=>confirm('9876543210','9876543211',true),/Both numbers must match/);
+ assert.throws(()=>confirm('9876543210','abc',false),/Both numbers must match/);
+ assert.equal(confirm('9876543210',undefined,false),'9876543210');
+});

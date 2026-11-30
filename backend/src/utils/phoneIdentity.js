@@ -87,4 +87,16 @@ function otpIdentity(phone,purpose) {
   if(purpose==='PASSWORD_RESET') {const p=parsePhone(phone); if(!p) throw invalidPhone(); return p.full;}
   return requireIndianPhone(phone);
 }
-module.exports={parsePhone,parseForCountry,storedIdentity,aliases,matchingUsers,findIdentityUser,requireIndianPhone,otpIdentity};
+// Confirmation is mandatory for automated invitations. Older admin clients may
+// register without it, but cannot queue invitations without matching confirmation.
+function confirmIndianRegistrationPhone(phone, confirmation, invitationRequested=false) {
+  const normalized=requireIndianPhone(phone);
+  if (confirmation === undefined && !invitationRequested) return normalized;
+  if (typeof confirmation !== 'string' || parseForCountry(confirmation,'IN')?.storage !== normalized) {
+    const e=new Error('Re-enter the student’s registered WhatsApp number. Both numbers must match.');
+    e.statusCode=400;
+    throw e;
+  }
+  return normalized;
+}
+module.exports={parsePhone,parseForCountry,storedIdentity,aliases,matchingUsers,findIdentityUser,requireIndianPhone,otpIdentity,confirmIndianRegistrationPhone};
