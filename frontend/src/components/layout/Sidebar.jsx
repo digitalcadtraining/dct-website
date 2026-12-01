@@ -21,6 +21,7 @@ import { useAuth } from "../../context/AuthContext.jsx";
 import { api } from "../../services/api.js";
 
 const BASE_STUDENT_NAV = [
+  { label: "Announcements", icon: ClipboardList, to: "/student/announcements" },
   {
     label: "My Courses",
     icon: BookOpen,
@@ -134,6 +135,7 @@ const TUTOR_NAV = [
 ];
 
 const ADMIN_NAV = [
+  { label: "Announcements", icon: ClipboardList, to: "/admin/announcements" },
   {
     label: "Dashboard",
     icon: LayoutDashboard,

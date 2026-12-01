@@ -38,6 +38,8 @@ import AdminDashboard from "../pages/admin/AdminDashboard.jsx";
 import AdminTutors from "../pages/admin/AdminTutors.jsx";
 import AdminStudents from "../pages/admin/AdminStudents.jsx";
 import AdminBatches from "../pages/admin/AdminBatches.jsx";
+import AdminAnnouncements from "../pages/admin/AdminAnnouncements.jsx";
+import StudentAnnouncements from "../pages/student/StudentAnnouncements.jsx";
 import AdminQueries from "../pages/admin/AdminQueries.jsx";
 import AdminPrerequisiteProgress from "../pages/admin/AdminPrerequisiteProgress.jsx";
 import AdminDiscountCodes from "../pages/admin/AdminDiscountCodes.jsx";
@@ -91,6 +93,8 @@ export default function AppRoutes() {
           </ProtectedRoute>
         }
       />
+      <Route path="/student/announcements" element={<ProtectedRoute roles={["student"]}><StudentAnnouncements /></ProtectedRoute>} />
+      <Route path="/student/announcements/:id" element={<ProtectedRoute roles={["student"]}><StudentAnnouncements /></ProtectedRoute>} />
       <Route
         path="/student/courses"
         element={
@@ -286,6 +290,7 @@ export default function AppRoutes() {
           </ProtectedRoute>
         }
       />
+      <Route path="/admin/announcements" element={<ProtectedRoute roles={["admin"]}><AdminAnnouncements /></ProtectedRoute>} />
       <Route
         path="/admin/batches"
         element={
