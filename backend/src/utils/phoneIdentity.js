@@ -99,4 +99,16 @@ function confirmIndianRegistrationPhone(phone, confirmation, invitationRequested
   }
   return normalized;
 }
-module.exports={parsePhone,parseForCountry,storedIdentity,aliases,matchingUsers,findIdentityUser,requireIndianPhone,otpIdentity,confirmIndianRegistrationPhone};
+// International registration receives a local number, but confirmation must include
+// the explicit country code. Never infer consent from registration alone.
+function confirmInternationalRegistrationPhone(identity, country, confirmation, invitationRequested=false) {
+  if (!invitationRequested) return identity.storage;
+  const raw=clean(confirmation);
+  if (!raw?.startsWith('+') || parseForCountry(raw,country)?.full !== identity.full) {
+    const e=new Error('Re-enter the student’s full international WhatsApp number, including + and country code. Both numbers must match.');
+    e.statusCode=400;
+    throw e;
+  }
+  return identity.storage;
+}
+module.exports={confirmInternationalRegistrationPhone,parsePhone,parseForCountry,storedIdentity,aliases,matchingUsers,findIdentityUser,requireIndianPhone,otpIdentity,confirmIndianRegistrationPhone};

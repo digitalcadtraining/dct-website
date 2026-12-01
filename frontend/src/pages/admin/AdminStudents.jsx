@@ -16,7 +16,7 @@ import { manualRegistrationApi } from "../../services/manualRegistrationApi.js";
 import { studentMoney } from "../../utils/internationalDisplay.js";
 import EditStudentProfileModal from "../../components/shared/EditStudentProfileModal.jsx";
 import StudentWhatsAppModal from "../../components/shared/StudentWhatsAppModal.jsx";
-import { normalizeAdminIndianPhone } from "../../components/shared/adminRegistrationPhone.mjs";
+import { normalizeAdminIndianPhone, confirmAdminInternationalPhone } from "../../components/shared/adminRegistrationPhone.mjs";
 
 const money = (v) => `₹${Number(v || 0).toLocaleString("en-IN")}`;
 
@@ -724,6 +724,9 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
   const indianPhone = isForeign ? null : normalizeAdminIndianPhone(form.phone);
   const indianConfirmation = isForeign ? null : normalizeAdminIndianPhone(form.phone_confirmation);
   const indianPhoneConfirmed = Boolean(indianPhone && indianPhone === indianConfirmation);
+  const phoneConfirmed = isForeign
+    ? confirmAdminInternationalPhone(form.phone, form.phone_confirmation, chosenCountry?.dial_code)
+    : indianPhoneConfirmed;
 
   useEffect(() => {
     if (!isForeign) return undefined;
@@ -756,6 +759,8 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
       country_code: code,
       time_zone: country?.time_zones?.[0] || "",
       phone: "",
+      phone_confirmation: "",
+      whatsapp_invitation_permission: false,
     }));
   };
 
@@ -842,6 +847,10 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
       setError("Enter and confirm the correct 10-digit Indian WhatsApp number.");
       return;
     }
+    if (isForeign && form.whatsapp_invitation_permission && !phoneConfirmed) {
+      setError("Confirm the full international WhatsApp number, including country code.");
+      return;
+    }
     if (isForeign && (!chosenCountry || !form.time_zone)) {
       setError("Select the foreign student's country and local time zone.");
       return;
@@ -854,13 +863,13 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
         name: form.name.trim(),
         email: form.email.trim().toLowerCase(),
         phone: isForeign ? form.phone.trim() : indianPhone,
-        ...(!isForeign ? { phone_confirmation: indianConfirmation } : {}),
+        ...(!isForeign ? { phone_confirmation: indianConfirmation } : form.whatsapp_invitation_permission ? { phone_confirmation: form.phone_confirmation.trim() } : {}),
         password: form.password,
         batch_id: batch.id,
         coupon_code: form.coupon_code.trim(),
         registration_amount: Number(form.registration_amount || 0),
         payment_ref: form.payment_ref.trim(),
-        whatsapp_invitation_permission: !isForeign && form.whatsapp_invitation_permission === true,
+        whatsapp_invitation_permission: form.whatsapp_invitation_permission === true && phoneConfirmed,
         ...(isForeign ? {
           student_type: "FOREIGN",
           country_code: form.country_code,
@@ -1012,16 +1021,16 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
                 </>
               )}
             </label>
-            {!isForeign && (
+            {(
               <label>
-                <span className="text-xs font-black uppercase text-gray-500">Confirm WhatsApp Number *</span>
-                <input type="tel" inputMode="tel" autoComplete="off" required
+                <span className="text-xs font-black uppercase text-gray-500">Confirm WhatsApp Number {isForeign ? "(for invitation)" : "*"}</span>
+                <input type="tel" inputMode="tel" autoComplete="off" required={!isForeign}
                   value={form.phone_confirmation} onChange={(e) => update("phone_confirmation", e.target.value)}
-                  aria-invalid={Boolean(form.phone_confirmation && !indianPhoneConfirmed)}
+                  aria-invalid={Boolean(form.phone_confirmation && !phoneConfirmed)}
                   className="mt-1 h-11 w-full rounded-xl border border-gray-200 px-3 text-sm"
-                  placeholder="Re-enter number from admission conversation" />
-                <span className={`mt-1 block text-xs ${indianPhoneConfirmed ? "text-green-700" : form.phone_confirmation ? "text-red-600" : "text-gray-500"}`}>
-                  {indianPhoneConfirmed ? "Numbers match. Confirm this is the student's actual WhatsApp number." : form.phone_confirmation ? "Numbers do not match or the format is invalid." : "Cross-check against the student's original WhatsApp conversation."}
+                  placeholder={isForeign ? "Full WhatsApp number including +country code" : "Re-enter number from admission conversation"} />
+                <span className={`mt-1 block text-xs ${phoneConfirmed ? "text-green-700" : form.phone_confirmation ? "text-red-600" : "text-gray-500"}`}>
+                  {phoneConfirmed ? "Numbers match. Confirm this is the student's actual WhatsApp number." : form.phone_confirmation ? "Numbers do not match or the format is invalid." : "Cross-check against the student's original WhatsApp conversation."}
                 </span>
               </label>
             )}
@@ -1170,9 +1179,9 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
         </div>
 
         <div className="border-t border-gray-100 p-5">
-          {!isForeign && Number(form.registration_amount || 0) > 0 && (
+          {Number(form.registration_amount || 0) > 0 && (
             <label className="mb-4 flex items-start gap-3 rounded-xl border border-gray-200 bg-gray-50 p-3 text-sm text-dct-dark">
-              <input type="checkbox" className="mt-1 shrink-0" disabled={!indianPhoneConfirmed} checked={form.whatsapp_invitation_permission}
+              <input type="checkbox" className="mt-1 shrink-0" disabled={!phoneConfirmed} checked={form.whatsapp_invitation_permission}
                 onChange={(e) => update("whatsapp_invitation_permission", e.target.checked)} />
               <span>Student has agreed to receive one DCT WhatsApp invitation about training updates.
                 <span className="mt-1 block text-xs text-gray-500">For eligible upcoming Plastic Product Design students. Check only after confirming their number and permission. Daily messages require the student's YES reply.</span>

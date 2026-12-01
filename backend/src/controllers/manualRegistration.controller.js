@@ -1,7 +1,7 @@
 const bcrypt = require("bcryptjs");
 const { prisma } = require("../config/db");
 const { success, error } = require("../utils/response");
-const { parseForCountry, matchingUsers, confirmIndianRegistrationPhone } = require("../utils/phoneIdentity");
+const { parseForCountry, matchingUsers, confirmIndianRegistrationPhone, confirmInternationalRegistrationPhone } = require("../utils/phoneIdentity");
 const {
   COUNTRIES, validateInternationalStudent, getUsdReferenceRate,
 } = require("../services/internationalStudent.service");
@@ -268,7 +268,9 @@ async function createManualRegistration(req, res, next) {
     });
     const identity = parseForCountry(phone, foreignProfile?.country_code || "IN");
     if (!identity) return error(res, 400, "Enter a valid phone number for the selected country.");
-    const normalizedPhone = foreignProfile ? identity.storage : confirmIndianRegistrationPhone(phone, phone_confirmation, whatsapp_invitation_permission === true);
+    const normalizedPhone = foreignProfile
+      ? confirmInternationalRegistrationPhone(identity, foreignProfile.country_code, phone_confirmation, whatsapp_invitation_permission === true)
+      : confirmIndianRegistrationPhone(phone, phone_confirmation, whatsapp_invitation_permission === true);
 
     const [existingEmail, existingPhone, legacyMatches] = await Promise.all([
       prisma.user.findUnique({ where: { email: normalizedEmail } }),
@@ -397,12 +399,24 @@ async function createManualRegistration(req, res, next) {
 
       // Permission for ONE invitation is separate from recurring update consent.
       // Existing registration behaviour is unchanged when the checkbox is not selected.
-      if (whatsapp_invitation_permission === true && !foreignProfile &&
+      if (whatsapp_invitation_permission === true &&
           registrationAmount > 0 && batch.course?.slug === "plastic-product-design") {
+        // Use the same canonical destination as the existing admin WhatsApp controls.
+        const [canonical] = await tx.$queryRaw`
+          SELECT public.dct_whatsapp_destination(
+            ${student.phone}::text, ${foreignProfile?.country_code ?? null}::text,
+            ${foreignProfile?.dial_code ?? null}::text
+          ) AS destination
+        `;
+        if (canonical?.destination !== "+" + identity.full) {
+          const e = new Error("WhatsApp destination could not be verified. Register without an invitation or check the phone number.");
+          e.statusCode = 400;
+          throw e;
+        }
         await tx.$executeRaw`
           INSERT INTO public.dct_whatsapp_onboarding
             (student_id, destination, permission_by)
-          VALUES (${student.id}, ${"+" + identity.full}, ${req.user.id})
+          VALUES (${student.id}, ${canonical.destination}, ${req.user.id})
           ON CONFLICT DO NOTHING
         `;
       }
