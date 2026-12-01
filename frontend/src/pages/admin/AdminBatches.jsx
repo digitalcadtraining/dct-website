@@ -12,6 +12,7 @@ import {
 import AppShell from "../../components/layout/AppShell.jsx";
 import { PageWrapper } from "../../components/ui/index.jsx";
 import { adminApi, api } from "../../services/api.js";
+import BatchWhatsAppModal from "../../components/shared/BatchWhatsAppModal.jsx";
 
 const C = {
   dark: "#1F1A17",
@@ -121,6 +122,7 @@ export default function AdminBatches() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("PENDING_APPROVAL");
   const [editing, setEditing] = useState(null);
+  const [whatsAppBatch, setWhatsAppBatch] = useState(null);
   const [saving, setSaving] = useState(false);
   const [catalog, setCatalog] = useState([]);
   const [errorMessage, setErrorMessage] = useState("");
@@ -499,6 +501,11 @@ export default function AdminBatches() {
                       Edit Batch
                     </button>
 
+                    {["UPCOMING", "ACTIVE", "COMPLETED"].includes(batch.status) && (
+                      <button type="button" onClick={() => setWhatsAppBatch(batch)} className="rounded-xl border border-green-200 bg-green-50 px-3 py-2 text-xs font-bold text-green-800 hover:bg-green-100">
+                        Send WhatsApp Update
+                      </button>
+                    )}
                     {batch.status === "PENDING_APPROVAL" && (
                       <>
                         <button
@@ -532,6 +539,8 @@ export default function AdminBatches() {
             );
           })}
         </div>
+
+        {whatsAppBatch && <BatchWhatsAppModal key={whatsAppBatch.id} batch={whatsAppBatch} onClose={() => setWhatsAppBatch(null)} />}
 
         {editing && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">

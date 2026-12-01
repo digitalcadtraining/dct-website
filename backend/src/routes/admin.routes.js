@@ -63,6 +63,10 @@ router.put(
 router.get("/tutors", admin.listTutors);
 router.get("/batches/pending", admin.listPendingBatches);
 router.get("/batches", admin.listAllBatches);
+const batchWhatsApp = require("../controllers/batchWhatsApp.controller");
+router.get("/batches/:id/whatsapp-update/preview", batchWhatsApp.preview);
+router.get("/batches/:id/whatsapp-update/latest", batchWhatsApp.latest);
+router.post("/batches/:id/whatsapp-update/send", batchWhatsApp.send);
 router.patch("/batches/:id/pricing", admin.updateBatchPricing);
 router.post("/batches/:id/approve", admin.approveBatch);
 router.post("/batches/:id/reject", admin.rejectBatch);
