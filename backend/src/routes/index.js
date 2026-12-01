@@ -18,7 +18,6 @@ router.use("/tutor-applications", require("./tutor.routes"));
 router.use("/installments", require("./installment.routes"));
 router.use("/certificates", require("./certificate.routes"));
 router.use("/admin", require("./admin.routes"));
-router.use("/announcements", require("./batchAnnouncement.routes"));
 router.use("/certificates", certificateRoutes);
 
 router.get("/", (req, res) => {
