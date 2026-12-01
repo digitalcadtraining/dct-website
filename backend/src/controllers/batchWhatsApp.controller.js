@@ -84,7 +84,7 @@ async function send(req,res,next){
  if(!latest){reason="Eligibility could not be rechecked; not sent";status="SKIPPED";}
  else if(!current||current.eligibility!=="ELIGIBLE"||current.destination!==r.destination){status="SKIPPED";reason="Enrollment or WhatsApp consent changed";}
  else {
- const response=await fetch("https://backend.aisensy.com/campaign/t1/api/v2",{method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(8000),body:JSON.stringify({apiKey:cfg.key,campaignName:CAMPAIGN,destination:r.destination,userName:r.student_name,templateParams:[result.batch.name],source:"DCT batch "+id+" / "+run_id,media:{},buttons:[],carouselCards:[],location:{},attributes:{}})});
+ const response=await fetch("https://backend.aisensy.com/campaign/t1/api/v2",{method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(8000),body:JSON.stringify({apiKey:cfg.key,campaignName:CAMPAIGN,destination:r.destination,userName:r.student_name,templateParams:[result.batch.name,"Important Training Update"],source:"DCT batch "+id+" / "+run_id,media:{},buttons:[],carouselCards:[],location:{},attributes:{}})});
  httpStatus=response.status;const body=await response.json().catch(()=>null);
  if(response.ok&&typeof body?.submitted_message_id==="string"&&body.submitted_message_id.length>0){status="API_ACCEPTED";providerId=body.submitted_message_id;reason=null;}
  }
