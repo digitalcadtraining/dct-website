@@ -31,7 +31,7 @@ Deno.serve(async(req)=>{
  if(!apiKey||campaign!=="DCT_BATCH_ANNOUNCEMENT")return json({success:false,message:"Missing announcement campaign configuration"},500);
  const jobs:Job[]=await rpc("dct_announcement_claim",{p_allow_bulk:allowBulk,p_test_destination:testDestination});
  let accepted=0,skipped=0,needsReview=0,logErrors=0;
- for(const job of jobs){
+ await Promise.all(jobs.map(async(job)=>{
   let outcome:Record<string,unknown>={status:"NEEDS_REVIEW",reason:"Request outcome not confirmed"};
   try{
    const candidates=await rpc("dct_announcement_whatsapp_candidates",{p_announcement_id:job.announcement_id});
@@ -56,7 +56,7 @@ Deno.serve(async(req)=>{
    await finish(job,outcome);
    if(outcome.status==="API_ACCEPTED")accepted++;else if(outcome.status==="SKIPPED")skipped++;else needsReview++;
   }catch(_){logErrors++}
- }
+ }));
  return json({success:true,claimed:jobs.length,accepted,skipped,needs_review:needsReview,log_errors:logErrors});
  }catch(_){return json({success:false,message:"Announcement sender failed; inspect queue before retrying"},500)}
 });

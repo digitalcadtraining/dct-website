@@ -55,7 +55,7 @@ BEGIN
  WITH selected AS (
  SELECT q.announcement_id,q.student_id FROM public.dct_announcement_whatsapp_queue q
  WHERE q.status='QUEUED' AND (p_allow_bulk OR (q.is_test AND q.destination=p_test_destination))
- ORDER BY q.queued_at,q.announcement_id,q.student_id LIMIT 10 FOR UPDATE SKIP LOCKED
+ ORDER BY q.queued_at,q.announcement_id,q.student_id LIMIT 5 FOR UPDATE SKIP LOCKED
  ), claimed AS (
  UPDATE public.dct_announcement_whatsapp_queue q SET status='RESERVED',reserved_at=now()
  FROM selected s WHERE q.announcement_id=s.announcement_id AND q.student_id=s.student_id
