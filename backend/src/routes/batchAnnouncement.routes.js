@@ -6,6 +6,7 @@ router.get("/admin/batches/:batchId/preview",authenticate,authorize("ADMIN"),c.p
 router.get("/admin/history",authenticate,authorize("ADMIN"),c.history);
 router.get("/admin/history/:id",authenticate,authorize("ADMIN"),c.report);
 router.post("/admin/publish",authenticate,authorize("ADMIN"),c.publish);
+router.post("/admin/history/:id/queue-whatsapp",authenticate,authorize("ADMIN"),c.queueWhatsApp);
 router.get("/student",authenticate,authorize("STUDENT"),c.studentList);
 router.post("/student/:id/open",authenticate,authorize("STUDENT"),c.studentOpen);
 router.post("/student/:id/ack",authenticate,authorize("STUDENT"),c.studentAck);

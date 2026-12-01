@@ -62,8 +62,13 @@ async function report(req,res,next){
  try{
  const [a]=await prisma.$queryRaw`SELECT id,batch_id,batch_name,title,body,created_at FROM public.dct_batch_announcements WHERE id=${req.params.id}`;
  if(!a)return error(res,404,"Announcement not found.");
- const rows=await prisma.$queryRaw`SELECT student_id,student_name,opened_at,acknowledged_at FROM public.dct_announcement_recipients WHERE announcement_id=${a.id} ORDER BY student_name,student_id`;
- return success(res,200,"Announcement report",{...a,students:rows,whatsapp_status:"NOT_SENT"});
+ const rows=await prisma.$queryRaw`SELECT r.student_id,r.student_name,r.opened_at,r.acknowledged_at,
+ c.destination,c.eligibility,coalesce(q.status,'NOT_QUEUED') AS whatsapp_status,q.is_test,q.queued_at,q.processed_at,q.provider_message_id,q.reason
+ FROM public.dct_announcement_recipients r
+ LEFT JOIN public.dct_announcement_whatsapp_candidates(${a.id}) c ON c.student_id=r.student_id
+ LEFT JOIN public.dct_announcement_whatsapp_queue q ON q.announcement_id=r.announcement_id AND q.student_id=r.student_id
+ WHERE r.announcement_id=${a.id} ORDER BY r.student_name,r.student_id`;
+ return success(res,200,"Announcement report",{...a,students:rows});
  }catch(e){next(e)}
 }
 async function studentList(req,res,next){
@@ -91,4 +96,24 @@ async function studentAck(req,res,next){
  return success(res,200,"Acknowledged",r);
  }catch(e){next(e)}
 }
-module.exports={batches,preview,publish,history,report,studentList,studentOpen,studentAck};
+async function queueWhatsApp(req,res,next){
+ try{
+ const {student_ids,is_test}=req.body||{};
+ if(!uuid.test(req.params.id)||!Array.isArray(student_ids)||student_ids.length<1||student_ids.length>1000||student_ids.some(s=>!validBatch(s))||new Set(student_ids).size!==student_ids.length||typeof is_test!=="boolean"||(is_test&&student_ids.length!==1))return error(res,400,"Select a valid recipient list; a test must contain exactly one student.");
+ const result=await prisma.$transaction(async tx=>{
+ const [a]=await tx.$queryRaw`SELECT id FROM public.dct_batch_announcements WHERE id=${req.params.id}`;
+ if(!a)return {status:404,message:"Announcement not found."};
+ const eligible=await tx.$queryRaw`SELECT c.student_id,c.destination FROM public.dct_announcement_whatsapp_candidates(${a.id}) c
+ WHERE c.eligibility='ELIGIBLE' AND c.student_id=ANY(${student_ids}::text[])
+ AND NOT EXISTS(SELECT 1 FROM public.dct_announcement_whatsapp_queue q WHERE q.announcement_id=${a.id} AND q.student_id=c.student_id)`;
+ if(eligible.length!==student_ids.length)return {status:409,message:"Audience changed or already queued. Refresh the announcement report."};
+ const inserted=await tx.$executeRaw`INSERT INTO public.dct_announcement_whatsapp_queue(announcement_id,student_id,destination,queued_by,is_test)
+ SELECT ${a.id},r.student_id,r.destination,${req.user.id},${is_test} FROM jsonb_to_recordset(${JSON.stringify(eligible)}::jsonb) AS r(student_id text,destination text)`;
+ if(inserted!==eligible.length)throw Error("Queue count mismatch");
+ return {queued:inserted,is_test};
+ },{isolationLevel:"Serializable"});
+ if(result.status)return error(res,result.status,result.message);
+ return success(res,201,"Queued for WhatsApp. Delivery is not confirmed.",result);
+ }catch(e){if(e.code==="P2034"||e.code==="P2002"||e.meta?.code==="23505"||e.meta?.code==="40001")return error(res,409,"Already queued or concurrent request. Refresh report.");next(e)}
+}
+module.exports={batches,preview,publish,history,report,studentList,studentOpen,studentAck,queueWhatsApp};
