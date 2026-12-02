@@ -323,6 +323,24 @@ function InstallationPanel() {
   );
 }
 
+// Static practice resource, independent of lesson numbering and completion.
+function SketcherPracticePdf({ className = "" }) {
+  return (
+    <a
+      href="/downloads/catia-sketcher-practice.pdf"
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`flex items-start gap-3 rounded-2xl border border-blue-200 bg-blue-50 p-3 text-left transition hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-dct-primary ${className}`}
+    >
+      <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-lg">📄</span>
+      <span className="min-w-0">
+        <span className="block text-sm font-black leading-5 text-dct-dark">Sketcher Practice PDF</span>
+        <span className="mt-1 block text-xs text-dct-gray">Before Session 01 · Open practice drawings ↗</span>
+      </span>
+    </a>
+  );
+}
+
 function CatiaBasicsPanel() {
   const [courses, setCourses] = useState([]);
   const [enrollment, setEnrollment] = useState(null);
@@ -534,6 +552,9 @@ function CatiaBasicsPanel() {
 
       {!loading && !err && active && (
         <div className="grid gap-5 lg:grid-cols-[1fr_360px]">
+          {activeCourse?.slug === "catia-tool-for-beginners" && (
+            <SketcherPracticePdf className="lg:hidden" />
+          )}
           <section className="bg-white rounded-3xl border border-blue-100 overflow-hidden shadow-sm">
             <div className="bg-slate-950">
               <div className="relative w-full aspect-video overflow-hidden bg-black">
@@ -619,6 +640,9 @@ function CatiaBasicsPanel() {
               </p>
             </div>
             <div className="space-y-2 max-h-[620px] overflow-y-auto pr-1">
+              {activeCourse?.slug === "catia-tool-for-beginners" && (
+                <SketcherPracticePdf className="hidden lg:flex" />
+              )}
               {lessons.map((video, index) => {
                 const activeRow = video.id === active.id;
                 return (
