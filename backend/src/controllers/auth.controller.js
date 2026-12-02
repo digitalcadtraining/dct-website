@@ -156,15 +156,21 @@ const login = async (req, res, next) => {
       return error(res, 400, "Email/phone and password are required.");
 
     const user = await findIdentityUser(prisma, email_or_phone);
-
-    if (!user) return error(res, 401, "Invalid credentials.");
+    // Keep public errors generic; log only coarse diagnostics, never credentials or identifiers.
+    const loginDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(req.get("user-agent") || "") ? "mobile" : "desktop_or_other";
+    const loginMethod = email_or_phone.includes("@") ? "email" : "phone";
+    const rejectCredentials = (reason) => {
+      console.warn("[student-login]", { reason, device: loginDevice, method: loginMethod });
+      return error(res, 401, "Invalid credentials.");
+    };
+    if (!user) return rejectCredentials("identity_not_found_or_ambiguous");
     if (!user.is_active)
       return error(res, 403, "Account deactivated. Contact support.");
     if (user.role === ROLES.ADMIN)
       return error(res, 403, "Please use the admin login portal.");
 
     const isMatch = await bcrypt.compare(password, user.password_hash);
-    if (!isMatch) return error(res, 401, "Invalid credentials.");
+    if (!isMatch) return rejectCredentials("password_mismatch");
 
     const tokens = await generateTokens(user);
     setRefreshCookie(res, user.role, tokens.refreshToken);

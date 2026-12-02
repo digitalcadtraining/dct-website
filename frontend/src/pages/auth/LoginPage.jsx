@@ -3,7 +3,7 @@ import { useNavigate, useLocation, Link } from "react-router-dom";
 import { catiaLoginDestination } from "../../utils/catiaResume.mjs";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { authApi } from "../../services/api.js";
-import { Input, Button } from "../../components/ui/index.jsx";
+import { Button } from "../../components/ui/index.jsx";
 import AuthHero from "../../components/shared/AuthHero.jsx";
 import StudentIdentityInput, { loginIdentifier } from "../../components/shared/StudentIdentityInput.jsx";
 import { motion } from "framer-motion";
@@ -15,6 +15,7 @@ export default function LoginPage() {
   const [emailOrPhone, setEmailOrPhone] = useState("");
   const [country, setCountry] = useState("IN");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
 
@@ -22,14 +23,19 @@ export default function LoginPage() {
     e.preventDefault();
     setErr("");
 
-    if (!emailOrPhone || !password) {
+    // Read what the browser actually submitted, including password-manager autofill.
+    const fields = new FormData(e.currentTarget);
+    const submittedIdentity = String(fields.get("username") ?? emailOrPhone);
+    const submittedPassword = String(fields.get("password") ?? password);
+    const submittedCountry = String(fields.get("country") ?? country);
+    if (!submittedIdentity.trim() || !submittedPassword) {
       return setErr("Please enter email/phone and password.");
     }
 
     setLoading(true);
 
     try {
-      const res = await authApi.login(loginIdentifier(emailOrPhone, country), password);
+      const res = await authApi.login(loginIdentifier(submittedIdentity, submittedCountry), submittedPassword);
       const role = String(res.data?.user?.role || "student").toLowerCase();
 
       if (role === "admin") return setErr("Please use the admin login portal.");
@@ -72,7 +78,13 @@ export default function LoginPage() {
 
           <form onSubmit={handleLogin} className="space-y-4">
             <StudentIdentityInput value={emailOrPhone} onChange={setEmailOrPhone} country={country} onCountryChange={setCountry} disabled={loading} />
-            <Input label="Password" type="password" placeholder="Your password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <div className="w-full">
+              <label htmlFor="dct-student-password" className="block text-sm font-semibold text-dct-dark mb-1.5">Password</label>
+              <div className="relative">
+                <input id="dct-student-password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" autoCapitalize="none" spellCheck={false} placeholder="Your password" value={password} onChange={(e) => setPassword(e.target.value)} className="dct-input pr-16" />
+                <button type="button" onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-dct-primary">{showPassword ? "Hide" : "Show"}</button>
+              </div>
+            </div>
 
             {err && <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3"><p className="text-red-600 text-sm text-center">{err}</p></div>}
 
