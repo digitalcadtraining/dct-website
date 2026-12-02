@@ -319,6 +319,10 @@ async function createManualRegistration(req, res, next) {
       pricing.enrolled_price,
       registrationAmount,
     );
+    const invitationApplicable = registrationAmount > 0 && batch.course?.slug === "plastic-product-design";
+    if (invitationApplicable && typeof whatsapp_invitation_permission !== "boolean") {
+      return error(res, 400, "Choose whether the student has agreed to receive a WhatsApp invitation before registering.");
+    }
     const passwordHash = await bcrypt.hash(String(password), 12);
 
     const result = await prisma.$transaction(async (tx) => {
@@ -398,9 +402,9 @@ async function createManualRegistration(req, res, next) {
       }
 
       // Permission for ONE invitation is separate from recurring update consent.
-      // Existing registration behaviour is unchanged when the checkbox is not selected.
-      if (whatsapp_invitation_permission === true &&
-          registrationAmount > 0 && batch.course?.slug === "plastic-product-design") {
+      // A paid Plastic registration requires an explicit choice; no implied consent.
+      let invitationQueued = false;
+      if (whatsapp_invitation_permission === true && invitationApplicable) {
         // Use the same canonical destination as the existing admin WhatsApp controls.
         const [canonical] = await tx.$queryRaw`
           SELECT public.dct_whatsapp_destination(
@@ -413,19 +417,26 @@ async function createManualRegistration(req, res, next) {
           e.statusCode = 400;
           throw e;
         }
-        await tx.$executeRaw`
+        const queued = await tx.$executeRaw`
           INSERT INTO public.dct_whatsapp_onboarding
             (student_id, destination, permission_by)
           VALUES (${student.id}, ${canonical.destination}, ${req.user.id})
           ON CONFLICT DO NOTHING
         `;
+        if (queued !== 1) {
+          const e = new Error("WhatsApp invitation could not be queued. Check the number or choose registration without invitation.");
+          e.statusCode = 409;
+          throw e;
+        }
+        invitationQueued = true;
       }
 
-      return { student, enrollment };
+      return { student, enrollment, invitationQueued };
     });
 
     return success(res, 201, "Student registered and added to batch.", {
       student: result.student,
+      whatsapp_invitation_status: result.invitationQueued ? "QUEUED" : invitationApplicable ? "NOT_REQUESTED" : "NOT_APPLICABLE",
       enrollment_id: result.enrollment.id,
       batch_id: batch.id,
       batch_name: batch.name,

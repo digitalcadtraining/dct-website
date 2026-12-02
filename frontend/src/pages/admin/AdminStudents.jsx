@@ -703,7 +703,7 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
     phone: "",
     password: "",
     student_type: "INDIAN",
-    whatsapp_invitation_permission: false,
+    whatsapp_invitation_permission: null,
     phone_confirmation: "",
     country_code: "",
     time_zone: "",
@@ -727,6 +727,7 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
   const phoneConfirmed = isForeign
     ? confirmAdminInternationalPhone(form.phone, form.phone_confirmation, chosenCountry?.dial_code)
     : indianPhoneConfirmed;
+  const invitationApplicable = Number(form.registration_amount || 0) > 0 && batch.course?.slug === "plastic-product-design";
 
   useEffect(() => {
     if (!isForeign) return undefined;
@@ -747,7 +748,7 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
   const chooseStudentType = (type) => {
     setError("");
     setForm((current) => ({
-      ...current, student_type: type, country_code: "", time_zone: "", phone: "", phone_confirmation: "", whatsapp_invitation_permission: false,
+      ...current, student_type: type, country_code: "", time_zone: "", phone: "", phone_confirmation: "", whatsapp_invitation_permission: null,
     }));
   };
 
@@ -760,14 +761,14 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
       time_zone: country?.time_zones?.[0] || "",
       phone: "",
       phone_confirmation: "",
-      whatsapp_invitation_permission: false,
+      whatsapp_invitation_permission: null,
     }));
   };
 
   const update = (key, value) => {
     setError("");
     setSuccessMessage("");
-    setForm((current) => ({ ...current, [key]: value, ...(key === "phone" ? { phone_confirmation: "", whatsapp_invitation_permission: false } : key === "phone_confirmation" ? { whatsapp_invitation_permission: false } : {}) }));
+    setForm((current) => ({ ...current, [key]: value, ...(key === "phone" ? { phone_confirmation: "", whatsapp_invitation_permission: null } : key === "phone_confirmation" ? { whatsapp_invitation_permission: null } : {}) }));
   };
 
   const calculate = async (couponCode = form.coupon_code) => {
@@ -847,7 +848,11 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
       setError("Enter and confirm the correct 10-digit Indian WhatsApp number.");
       return;
     }
-    if (isForeign && form.whatsapp_invitation_permission && !phoneConfirmed) {
+    if (invitationApplicable && typeof form.whatsapp_invitation_permission !== "boolean") {
+      setError("Choose whether to send a WhatsApp consent invitation.");
+      return;
+    }
+    if (invitationApplicable && form.whatsapp_invitation_permission === true && !phoneConfirmed) {
       setError("Confirm the full international WhatsApp number, including country code.");
       return;
     }
@@ -859,7 +864,7 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
     try {
       setSaving(true);
       setError("");
-      await manualRegistrationApi.create({
+      const registrationResponse = await manualRegistrationApi.create({
         name: form.name.trim(),
         email: form.email.trim().toLowerCase(),
         phone: isForeign ? form.phone.trim() : indianPhone,
@@ -869,13 +874,19 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
         coupon_code: form.coupon_code.trim(),
         registration_amount: Number(form.registration_amount || 0),
         payment_ref: form.payment_ref.trim(),
-        whatsapp_invitation_permission: form.whatsapp_invitation_permission === true && phoneConfirmed,
+        whatsapp_invitation_permission: invitationApplicable && form.whatsapp_invitation_permission === true,
         ...(isForeign ? {
           student_type: "FOREIGN",
           country_code: form.country_code,
           time_zone: form.time_zone,
         } : {}),
       });
+      const invitationStatus = registrationResponse?.data?.whatsapp_invitation_status;
+      if (invitationApplicable) {
+        if (invitationStatus === "QUEUED") window.alert("Student registered successfully. WhatsApp consent invitation queued for automatic sending.");
+        else if (invitationStatus === "NOT_REQUESTED") window.alert("Student registered successfully without a WhatsApp invitation.");
+        else window.alert("Student registered successfully, but invitation status was not confirmed. Check WhatsApp Updates before sending manually.");
+      }
       await onSaved();
     } catch (err) {
       setError(err.message || "Could not register student.");
@@ -1179,14 +1190,21 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
         </div>
 
         <div className="border-t border-gray-100 p-5">
-          {Number(form.registration_amount || 0) > 0 && (
-            <label className="mb-4 flex items-start gap-3 rounded-xl border border-gray-200 bg-gray-50 p-3 text-sm text-dct-dark">
-              <input type="checkbox" className="mt-1 shrink-0" disabled={!phoneConfirmed} checked={form.whatsapp_invitation_permission}
-                onChange={(e) => update("whatsapp_invitation_permission", e.target.checked)} />
-              <span>Student has agreed to receive one DCT WhatsApp invitation about training updates.
-                <span className="mt-1 block text-xs text-gray-500">For eligible upcoming Plastic Product Design students. Check only after confirming their number and permission. Daily messages require the student's YES reply.</span>
-              </span>
-            </label>
+          {invitationApplicable && (
+            <fieldset className="mb-4 space-y-3 rounded-xl border border-gray-200 bg-gray-50 p-3 text-sm text-dct-dark">
+              <legend className="px-1 font-black">WhatsApp consent invitation (required choice)</legend>
+              <label className="flex items-start gap-3">
+                <input type="radio" name="whatsapp_invitation" className="mt-1 shrink-0" disabled={!phoneConfirmed || saving} checked={form.whatsapp_invitation_permission === true}
+                  onChange={() => update("whatsapp_invitation_permission", true)} />
+                <span><strong>Send consent invitation</strong><span className="mt-1 block text-xs text-gray-500">Student has agreed to receive one DCT WhatsApp invitation on the confirmed number. Daily updates require their YES reply.</span></span>
+              </label>
+              <label className="flex items-start gap-3">
+                <input type="radio" name="whatsapp_invitation" className="mt-1 shrink-0" disabled={saving} checked={form.whatsapp_invitation_permission === false}
+                  onChange={() => update("whatsapp_invitation_permission", false)} />
+                <span><strong>Register without invitation</strong><span className="mt-1 block text-xs text-gray-500">Permission has not been confirmed.</span></span>
+              </label>
+              {!phoneConfirmed && <p className="text-xs text-amber-700">Confirm the WhatsApp number before selecting Send consent invitation.</p>}
+            </fieldset>
           )}
           <button
             type="submit"
@@ -1194,6 +1212,7 @@ function ManualEnrollmentModal({ target, onClose, onSaved }) {
               saving ||
               loadingPrice ||
               (!isForeign && !indianPhoneConfirmed) ||
+              (invitationApplicable && (typeof form.whatsapp_invitation_permission !== "boolean" || (form.whatsapp_invitation_permission === true && !phoneConfirmed))) ||
               !preview ||
               Number(preview?.enrolled_price || 0) <= 0
             }
