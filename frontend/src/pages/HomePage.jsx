@@ -1,558 +1,370 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { AnimatePresence, motion, useScroll, useSpring } from "framer-motion";
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Instagram, Linkedin, Menu, MessageCircle, Phone, Star, X, Youtube } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
-import "./HomePage.css";
-import "./HomePageCoursePatch.css";
-import "./HomePageCourseTrustPatch.css";
-import { initHomePageScripts } from "./HomePage.scripts.js";
+import Hero360 from "../components/dx/Hero360.jsx";
+import { CountUp, Reveal, SectionHead, Tilt } from "../components/dx/ui.jsx";
+import {
+  heroWords, courseTrust, homeCourses, dash, trustCards, stories, companyRow1, companyRow2,
+  testimonials, roadmap, roadStats,
+} from "../constants/homeData.js";
+import "../styles/dx.css";
 
-const homepageHtml = `
-<div class="hero hero-interior360">
-  <div class="hero-left">
-    <div class="hero-beam"></div><div class="hero-beam2"></div>
-    <div class="hero-content">
-      <h1 class="hero-heading">Industry-Focused<br>Advanced&nbsp;<span class="word-anim-wrap"><span class="word-anim"><span>Engineer</span><span>Enhance</span><span>Upgrade</span><span>Engineer</span></span></span><br>Courses</h1>
-      <p class="hero-sub">Designed To Equip Engineers With Practical, Industry-Relevant Skills<br>Through Advanced, Real-World Domain Training.</p>
-      <button class="btn-checkout" id="checkoutCoursesBtn">Checkout Our Courses</button>
-    </div>
-  </div>
+const PHONE = "+91 7977508768";
+const WA = "918591719044";
+const TRUST_ICON = { instagram: Instagram, youtube: Youtube, linkedin: Linkedin, community: MessageCircle };
 
-  <div class="hero-right interior360-right">
-    <div class="interior360-viewer" id="interior360Viewer" aria-label="Premium car interior 360 viewer">
-      <div class="interior360-stage" id="interior360Stage">
-        <img id="interior360Frame" class="interior360-img" src="/images/interier360/frame-01.png" alt="Premium SUV interior 360 view" draggable="false" />
+function WordRotator() {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setI((v) => (v + 1) % heroWords.length), 2200);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <span className="dx-rot">
+      <AnimatePresence mode="wait">
+        <motion.span key={i} initial={{ y: "70%", opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: "-70%", opacity: 0 }} transition={{ duration: 0.4 }}>
+          {heroWords[i]}
+        </motion.span>
+      </AnimatePresence>
+    </span>
+  );
+}
 
-        <button class="interior360-hotspot" data-frame-target="2" style="--x:17%;--y:53%;" type="button"><span>door trim</span></button>
-        <button class="interior360-hotspot" data-frame-target="2" style="--x:22%;--y:70%;" type="button"><span>map pocket</span></button>
-        <button class="interior360-hotspot" data-frame-target="3" style="--x:45%;--y:42%;" type="button"><span>instrument panel</span></button>
-        <button class="interior360-hotspot" data-frame-target="4" style="--x:50%;--y:68%;" type="button"><span>center console</span></button>
-        <button class="interior360-hotspot" data-frame-target="5" style="--x:63%;--y:47%;" type="button"><span>steering</span></button>
-        <button class="interior360-hotspot" data-frame-target="6" style="--x:78%;--y:56%;" type="button"><span>switch panel</span></button>
-        <button class="interior360-hotspot" data-frame-target="6" style="--x:82%;--y:68%;" type="button"><span>armrest</span></button>
+function Blueprint() {
+  const draw = (d) => ({ initial: { pathLength: 0, opacity: 0 }, animate: { pathLength: 1, opacity: 1 }, transition: { duration: 2.6, delay: d, ease: "easeInOut" } });
+  const comb = Array.from({ length: 26 }, (_, k) => { const x = 60 + k * 30; const y = 330 - 90 * Math.sin((k / 25) * Math.PI); return [x, y, 8 + 26 * Math.sin((k / 25) * Math.PI)]; });
+  return (
+    <svg className="dx-blueprint" viewBox="0 0 860 420" fill="none" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <motion.path d="M40 330 C 220 120, 560 60, 830 320" stroke="#0D92DB" strokeWidth="2" {...draw(0.3)} />
+      <motion.path d="M40 360 C 240 190, 560 150, 830 350" stroke="#FFEB3A" strokeWidth="1.4" strokeDasharray="6 8" {...draw(0.9)} />
+      <motion.path d="M40 300 C 260 80, 600 30, 830 290" stroke="#ffffff" strokeOpacity=".35" strokeWidth="1.2" {...draw(1.4)} />
+      {comb.map(([x, y, l], k) => (
+        <motion.line key={k} x1={x} x2={x} y1={y} y2={y - l} stroke="#0D92DB" strokeWidth="1.2" initial={{ opacity: 0 }} animate={{ opacity: 0.7 }} transition={{ delay: 2 + k * 0.05 }} />
+      ))}
+    </svg>
+  );
+}
 
-        <button class="interior360-arrow interior360-prev" id="interior360Prev" type="button" aria-label="Previous interior view">‹</button>
-        <button class="interior360-arrow interior360-next" id="interior360Next" type="button" aria-label="Next interior view">›</button>
-
-        <div class="interior360-drag-hint">drag / swipe</div>
-      </div>
-
-      <div class="interior360-bottom">
-        <div class="interior360-dots" id="interior360Dots">
-          <button class="active" data-frame="0" type="button"></button>
-          <button data-frame="1" type="button"></button>
-          <button data-frame="2" type="button"></button>
-          <button data-frame="3" type="button"></button>
-          <button data-frame="4" type="button"></button>
-          <button data-frame="5" type="button"></button>
-          <button data-frame="6" type="button"></button>
+function Nav({ user, dashLink }) {
+  const [hide, setHide] = useState(false);
+  const [solid, setSolid] = useState(false);
+  const [open, setOpen] = useState(false);
+  const { scrollY, scrollYProgress } = useScroll();
+  const bar = useSpring(scrollYProgress, { stiffness: 120, damping: 30 });
+  const last = useRef(0);
+  useEffect(() => {
+    const off = scrollY.on("change", (y) => { setHide(y > last.current && y > 260); setSolid(y > 24); last.current = y; });
+    return () => off();
+  }, [scrollY]);
+  useEffect(() => { document.body.style.overflow = open ? "hidden" : ""; return () => { document.body.style.overflow = ""; }; }, [open]);
+  const links = [["Home", "#top"], ["About", "#about"], ["Courses", "#courses"], ["Contact Us", "#footer"], ["Social Media Trust", "#trust-verified"]];
+  const firstName = user?.name?.split(" ")[0] || "";
+  return (
+    <>
+      <motion.i className="dx-pbar" style={{ scaleX: bar }} />
+      <header className={`dx-nav ${solid ? "solid" : ""} ${hide && !open ? "hide" : ""}`}>
+        <div className="dx-wrap dx-nav-in">
+          <a href="#top" className="dx-logo"><img src="/images/real_dct_logo.png" alt="Digital CAD Training" /></a>
+          <nav className="dx-links">{links.map(([t, h]) => <a key={t} href={h}>{t}</a>)}</nav>
+          <div className="dx-nav-right">
+            <a className="dx-phone" href="tel:+917977508768" aria-label="Call Digital CAD Training"><Phone size={16} />{PHONE}</a>
+            {user ? (
+              <a href={dashLink} className="dx-user"><span>{firstName[0]?.toUpperCase()}</span>{firstName}</a>
+            ) : (
+              <a href="/auth/login" className="dx-login">Login</a>
+            )}
+          </div>
+          <button className="dx-burger" aria-label="Toggle menu" onClick={() => setOpen((v) => !v)}>{open ? <X /> : <Menu />}</button>
         </div>
-      </div>
-    </div>
-    <div class="slider-dots abs" id="heroDots"><div class="dot active"></div><div class="dot inactive"></div><div class="dot inactive"></div></div>
-  </div>
-</div>
-
-<section class="courses-section dct-trust-courses-section" id="courses">
-  <div class="courses-header">
-    <div class="dct-trust-eyebrow">CADPOINT Authorized Partner • PAN India MNC/OEM Hiring Direction</div>
-    <h2 class="courses-title">Industry-Focused Mechanical<br>Engineering Courses</h2>
-    <p class="courses-sub">Courses designed to give 2–3 years experience-level project confidence with MNC, OEM and Tier-1 supplier career direction.</p>
-  </div>
-  <div class="dct-course-trust-strip-home">
-    <div><strong>CADPOINT</strong><span>Partner & Authorized Training Direction</span></div>
-    <div><strong>PAN India</strong><span>MNC / OEM / Tier-1 Hiring Exposure</span></div>
-    <div><strong>7+ Years</strong><span>Trust Connection For Career Support</span></div>
-    <div><strong>₹3.5–16 LPA</strong><span>Course-wise Package Guidance</span></div>
-  </div>
-  <div class="courses-grid courses-grid-four">
-    <div class="course-card"><div class="card-img-wrap">
-    <img
-  class="course-card-img"
-  src="/images/courses/plastic.png"
-  alt="Automotive Plastic Product Design Course"/>
-<span class="card-badge badge-popular">Most Popular</span></div><div class="card-body"><div class="dct-card-authority">CADPOINT Authorized • OEM/Tier-1 Track</div><h3 class="card-title">Automotive Plastic Product Design Course</h3><p class="card-desc">CATIA V5 surfacing, B-side features, tooling direction, mould feasibility and real automotive trim projects.</p><div class="card-rating"><span class="rating-num">4.9</span><span class="rating-star">★★★★★</span><span class="rating-dot">•</span><span class="rating-reviews">Package: ₹3.5–16 LPA</span></div><div class="card-divider"></div><div class="card-includes">Includes:</div><ul class="card-features"><li>✓ 50-session practical syllabus</li><li>✓ 9+ real automotive projects with images</li><li>✓ Placement + portfolio support</li></ul><a class="btn-enroll" href="/courses/plastic-product-design#demo" data-demo-route="/courses/plastic-product-design">Watch Free Demo</a></div></div>
-    <div class="course-card"><div class="card-img-wrap"><img
-  class="course-card-img"
-  src="/images/courses/biw.png"
-  alt="Automotive Plastic Product Design Course"/><span class="card-badge badge-selling">Best Selling</span></div><div class="card-body"><div class="dct-card-authority">MNC/OEM Career Direction</div><h3 class="card-title">Automotive BIW Product Design Course</h3><p class="card-desc">Automotive Body-in-White design with sheet metal, joints, reinforcements, assembly and BIW project workflow.</p><div class="card-rating"><span class="rating-num">4.8</span><span class="rating-star">★★★★★</span><span class="rating-dot">•</span><span class="rating-reviews">Package: ₹3.5–7 LPA</span></div><div class="card-divider"></div><div class="card-includes">Includes:</div><ul class="card-features"><li>✓ 35+ live sessions with recordings</li><li>✓ BIW component + assembly projects</li><li>✓ Resume, mock interview & referrals</li></ul><a class="btn-enroll" href="/courses/biw-product-design#demo" data-demo-route="/courses/biw-product-design">Watch Free Demo</a></div></div>
-    <div class="course-card"><div class="card-img-wrap"><img
-  class="course-card-img"
-  src="/images/courses/ansys.png"
-  alt="Automotive Plastic Product Design Course"/><span class="card-badge badge-selling">CAE Track</span></div><div class="card-body"><div class="dct-card-authority">Analysis / CAE Job Track</div><h3 class="card-title">Analysis With Ansys Course</h3><p class="card-desc">FEA fundamentals, meshing, boundary conditions, structural, modal, thermal analysis and CAE reports.</p><div class="card-rating"><span class="rating-num">4.8</span><span class="rating-star">★★★★★</span><span class="rating-dot">•</span><span class="rating-reviews">Package: ₹4–9 LPA</span></div><div class="card-divider"></div><div class="card-includes">Includes:</div><ul class="card-features"><li>✓ 45+ analysis-focused sessions</li><li>✓ 10 CAE projects + report creation</li><li>✓ 2–3 years workflow confidence</li></ul><a class="btn-enroll" href="/courses/analysis-with-ansys#demo" data-demo-route="/courses/analysis-with-ansys">Watch Free Demo</a></div></div>
-    <div class="course-card"><div class="card-img-wrap"><img
-  class="course-card-img"
-  src="/images/courses/mould.png"
-  alt="Automotive Plastic Product Design Course"/><span class="card-badge badge-popular">Tooling Track</span></div><div class="card-body"><div class="dct-card-authority">Toolroom-Level Workflow</div><h3 class="card-title">Injection Mould Design Course</h3><p class="card-desc">Injection moulding, core-cavity, parting, runner-gate, cooling, ejection, slider-lifter and DFM review.</p><div class="card-rating"><span class="rating-num">4.8</span><span class="rating-star">★★★★★</span><span class="rating-dot">•</span><span class="rating-reviews">Package: ₹4–9 LPA</span></div><div class="card-divider"></div><div class="card-includes">Includes:</div><ul class="card-features"><li>✓ 45+ tooling sessions</li><li>✓ 12 mould design projects</li><li>✓ Portfolio + toolroom review training</li></ul><a class="btn-enroll" href="/courses/mould-design#demo" data-demo-route="/courses/mould-design">Watch Free Demo</a></div></div>
-  </div>
-  <div class="dct-course-bottom-trust-note">Students can review complete syllabus, projects, package guidance and hiring direction before registration.</div>
-</section>
-
-
-<section class="cad-software-home-section" id="cad-software-tools">
-  <div class="cad-software-home-inner">
-    <div class="cad-software-home-head">
-      <div class="cad-software-home-kicker">Software Tools Training</div>
-      <h2 class="cad-software-home-title">CAD Software <span>Tools Courses</span></h2>
-      <p class="cad-software-home-sub">Focused beginner software training for freshers who want strong command on CATIA V5, UG NX and SolidWorks.</p>
-    </div>
-    <div class="cad-software-home-grid">
-      <article class="cad-software-card">
-        <div class="cad-software-visual solidworks"><span>Mechanical CAD Starter</span><strong>SW</strong></div>
-        <div class="cad-software-body">
-          <h3>SolidWorks Basic Software Training</h3>
-          <p>Learn SolidWorks sketching, parametric modeling, assemblies and drawing creation from basics.</p>
-          <div class="cad-software-actions">
-  <a href="/courses/nx-basic">View Course</a>
-<a class="secondary" href="/downloads/DCT_CATIA_V5_45_Days_Syllabus.pdf" download onclick="event.stopPropagation();">Download Syllabus</a>
-</div>
-        </div>
-      </article>
-      <article class="cad-software-card">
-        <div class="cad-software-visual nx"><span>Second Tool Advantage</span><strong>NX</strong></div>
-        <div class="cad-software-body">
-          <h3>UG NX Basic Software Training</h3>
-          <p>Learn NX sketching, modeling, synchronous edits, assembly and drafting basics with practice tasks.</p>
-          <div class="cad-software-actions">
-  <a href="/courses/nx-basic">View Course</a>
-<a class="secondary" href="/downloads/DCT_NX12_45_Days_Syllabus.pdf" download onclick="event.stopPropagation();">Download Syllabus</a>
-
-</div>
-        </div>
-      </article>
-      <article class="cad-software-card">
-        <div class="cad-software-visual solidworks"><span>Mechanical CAD Starter</span><strong>SW</strong></div>
-        <div class="cad-software-body">
-          <h3>SolidWorks Basic Software Training</h3>
-          <p>Learn SolidWorks sketching, parametric modeling, assemblies and drawing creation from basics.</p>
-          <div class="cad-software-actions">
-  <a href="/courses/solidworks-basic">View Course</a>
-<a class="secondary" href="/downloads/DCT_SolidWorks_40_Days_Syllabus.pdf" download onclick="event.stopPropagation();">Download Syllabus</a>
-</div>
-        </div>
-      </article>
-    </div>
-  </div>
-</section>
-
-<section class="dashboard-section">
-  <div class="dash-left">
-    <h2 class="dash-section-title">Smartly Designed Student<br>Learning Dashboard</h2>
-    <div class="acc-list">
-      <div class="acc-item active" data-dash-tab="sessions"><div class="acc-header" onclick="toggleAcc(0)"><span class="acc-title">Sessions Overview</span></div><div class="acc-body"><div class="acc-body-inner">View all sessions, upcoming schedules, and completed classes in one organized and easy-to-track dashboard view.</div></div></div>
-      <div class="acc-item" data-dash-tab="syllabus"><div class="acc-header" onclick="toggleAcc(1)"><span class="acc-title">Structured Syllabus Access</span></div><div class="acc-body"><div class="acc-body-inner">Track module-wise learning progress, completed topics, and upcoming design concepts without confusion.</div></div></div>
-      <div class="acc-item" data-dash-tab="assignments"><div class="acc-header" onclick="toggleAcc(2)"><span class="acc-title">Assignments &amp; Feedback</span></div><div class="acc-body"><div class="acc-body-inner">Submit CAD tasks, view due dates, and understand exactly what needs to be improved after every session.</div></div></div>
-      <div class="acc-item" data-dash-tab="queries"><div class="acc-header" onclick="toggleAcc(3)"><span class="acc-title">Ask Doubts Anytime</span></div><div class="acc-body"><div class="acc-body-inner">Raise session-wise doubts with screenshots and get guided support from the tutor side.</div></div></div>
-    </div>
-  </div>
-
-  <div class="dash-right" aria-label="Interactive student dashboard preview">
-    <div class="dash-right-pill"></div>
-    <div class="dash-mockup-wrap">
-      <div class="dash-mockup-outer">
-        <div class="dash-mockup-inner">
-          <aside class="dash-sidebar">
-            <div class="dash-sidebar-title">▦ Dashboard</div>
-            <div class="dash-nav-item section-title-nav active" data-dash-nav="sessions">Sessions ▾</div>
-            <div class="dash-nav-sub active">All Sessions</div>
-            <div class="dash-nav-sub">Upcoming Sessions</div>
-            <div class="dash-nav-sub">Completed Sessions</div>
-            <div class="dash-sidebar-divider"></div>
-            <div class="dash-nav-item" data-dash-nav="assignments">Assignments</div>
-            <div class="dash-nav-item" data-dash-nav="syllabus">Syllabus</div>
-            <div class="dash-nav-item" data-dash-nav="queries">My Queries</div>
-          </aside>
-
-          <main class="dash-main">
-            <div class="dash-banner">
-              <div class="dash-banner-text">
-                <h4 id="dashPreviewBannerTitle">Got Questions?</h4>
-                <p id="dashPreviewBannerText">We are here to help you!</p>
-                <button class="dash-banner-btn" id="dashPreviewBannerBtn">Ask a question</button>
-              </div>
-              <div class="dash-banner-icon" id="dashPreviewIcon">▣</div>
+      </header>
+      <AnimatePresence>
+        {open && (
+          <motion.div className="dx-drawer" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            {[["Home", "#top"], ["About", "#about"], ["Courses", "#courses"], ["Contact Us", "#footer"]].map(([t, h], k) => (
+              <motion.a key={t} href={h} onClick={() => setOpen(false)} initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.06 * k }}>{t}</motion.a>
+            ))}
+            <motion.a href="/auth/tutor-register" initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 }}>Tutor</motion.a>
+            <div className="dx-drawer-bot">
+              <a href="tel:+917977508768" className="dx-btn ghost"><Phone size={16} />{PHONE}</a>
+              {user ? <a href={dashLink} className="dx-btn pri">{firstName}</a> : <a href="/auth/login" className="dx-btn pri">Login</a>}
             </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
+  );
+}
 
-            <div class="dash-preview-view active" data-dash-view="sessions">
-              <div class="dash-sessions-title">All Sessions</div>
-              <div class="dash-session-card">
-                <div class="dash-session-card-title">Plastic Product Design Course Session 1</div>
-                <div class="dash-session-topic">Topic : CATIA Surfacing Session 01</div>
-                <div class="dash-session-meta">
-                  <div class="dash-meta-box"><div class="dash-meta-label">Session Date</div><div class="dash-meta-val">19/06/2025</div></div>
-                  <div class="dash-meta-box"><div class="dash-meta-label">Session Time</div><div class="dash-meta-val">8:00 PM To 9:30 PM</div></div>
+function Courses({ goDemo }) {
+  return (
+    <section className="dx-sec" id="courses">
+      <div className="dx-wrap">
+        <SectionHead eyebrow="CADPOINT Authorized Partner • PAN India MNC/OEM Hiring Direction" title="Industry-Focused Mechanical" accent="Engineering Courses"
+          sub="Courses designed to give 2–3 years experience-level project confidence with MNC, OEM and Tier-1 supplier career direction." />
+        <div className="dx-trust-strip">
+          {courseTrust.map(([a, b], k) => (
+            <Reveal key={a} delay={k * 0.07}><div><strong>{a}</strong><span>{b}</span></div></Reveal>
+          ))}
+        </div>
+        <div className="dx-grid4 dx-snap">
+          {homeCourses.map((c, k) => (
+            <Reveal key={c.slug} delay={k * 0.08}>
+              <Tilt className="dx-course">
+                <div className="dx-course-img">
+                  <img src={c.img} alt={c.title} loading="lazy" />
+                  <span className="dx-badge">{c.badge}</span>
                 </div>
-                <div class="dash-action-row"><div class="dash-action-btn">Assignment ›</div><div class="dash-action-btn">Ask a Question ›</div></div>
-                <div class="dash-goto-btn">Go to Session</div>
-              </div>
-            </div>
-
-            <div class="dash-preview-view" data-dash-view="syllabus">
-              <div class="dash-sessions-title">Syllabus Progress</div>
-              <div class="dash-syllabus-card">
-                <div class="dash-syllabus-row"><span>CATIA Surfacing</span><strong>Completed</strong></div>
-                <div class="dash-progress-line"><i style="width:100%"></i></div>
-                <div class="dash-syllabus-row"><span>Tooling Direction</span><strong>In Progress</strong></div>
-                <div class="dash-progress-line"><i style="width:58%"></i></div>
-                <div class="dash-syllabus-row muted"><span>B-Side Features</span><strong>Upcoming</strong></div>
-                <div class="dash-progress-line"><i style="width:20%"></i></div>
-              </div>
-            </div>
-
-            <div class="dash-preview-view" data-dash-view="assignments">
-              <div class="dash-sessions-title">Assignments & Feedback</div>
-              <div class="dash-assignment-card">
-                <div class="dash-assignment-top"><strong>Door Trim B-Side Task</strong><span>Due Today</span></div>
-                <p>Submit CAD file with ribs, dog house, locator and draft check screenshots.</p>
-                <div class="dash-feedback-box">Tutor Feedback: Improve rib thickness and mounting clearance.</div>
-              </div>
-            </div>
-
-            <div class="dash-preview-view" data-dash-view="queries">
-              <div class="dash-sessions-title">My Queries</div>
-              <div class="dash-query-card">
-                <div class="dash-query-question">How to decide tooling direction for this door trim?</div>
-                <div class="dash-query-answer">Tutor Reply: Check main Class-A face normal, undercut areas and slider requirement.</div>
-                <div class="dash-query-status">Resolved</div>
-              </div>
-            </div>
-          </main>
+                <div className="dx-course-body">
+                  <small>{c.authority}</small>
+                  <h3>{c.title}</h3>
+                  <p>{c.desc}</p>
+                  <div className="dx-rate"><b>{c.rating}</b><span className="stars">★★★★★</span><i>•</i><em>{c.pkg}</em></div>
+                  <div className="dx-inc">Includes:</div>
+                  <ul>{c.feats.map((f) => <li key={f}><Check size={15} />{f}</li>)}</ul>
+                  <button type="button" className="dx-btn pri full" onClick={() => goDemo(`/courses/${c.slug}`)}>Watch Free Demo <ArrowRight size={17} /></button>
+                </div>
+              </Tilt>
+            </Reveal>
+          ))}
         </div>
+        <Reveal><p className="dx-note">Students can review complete syllabus, projects, package guidance and hiring direction before registration.</p></Reveal>
       </div>
-    </div>
-  </div>
-</section>
-
-
-<section class="trust-verified-section" id="trust-verified">
-  <div class="trust-verified-inner">
-    <div class="trust-verified-head">
-      <span class="trust-verified-eyebrow">TRUSTED LEARNING COMMUNITY</span>
-      <h2 class="trust-verified-title">Trusted Digital CAD Training Community</h2>
-      <p class="trust-verified-sub">Since 2018, students have followed Digital CAD Training across social platforms, WhatsApp groups and professional communities for CAD, automotive design and placement-oriented guidance.</p>
-    </div>
-
-    <div class="trust-verified-grid">
-      <a class="trust-verified-card instagram" href="https://www.instagram.com/digital_cad_training/" target="_blank" rel="noopener noreferrer">
-        <div class="trust-icon-wrap"><span class="trust-icon">◎</span></div>
-        <div class="trust-count-row"><span class="trust-count" data-count="25">0</span><span class="trust-plus">K+</span></div>
-        <h3>Instagram Followers</h3>
-        <p>Daily reels, student updates, CAD tips and course awareness for mechanical engineers.</p>
-      </a>
-      <a class="trust-verified-card youtube" href="https://www.youtube.com/@digitalcadtraining5576" target="_blank" rel="noopener noreferrer">
-        <div class="trust-icon-wrap"><span class="trust-icon">▶</span></div>
-        <div class="trust-count-row"><span class="trust-count" data-count="15">0</span><span class="trust-plus">K+</span></div>
-        <h3>YouTube Subscribers</h3>
-        <p>Webinars, CAD learning videos and design career direction from experienced mentors.</p>
-      </a>
-      <a class="trust-verified-card linkedin" href="https://www.linkedin.com/company/mechanical-engineering-design-hub/" target="_blank" rel="noopener noreferrer">
-        <div class="trust-icon-wrap"><span class="trust-icon">in</span></div>
-        <div class="trust-count-row"><span class="trust-count" data-count="4">0</span><span class="trust-plus">Lakh+</span></div>
-        <h3>LinkedIn Reach</h3>
-        <p>Professional trust, hiring updates and PAN India MNC/OEM/Tier-1 career visibility.</p>
-      </a>
-      <div class="trust-verified-card community">
-        <div class="trust-icon-wrap"><span class="trust-icon">✦</span></div>
-        <div class="trust-count-row"><span class="trust-count" data-count="30">0</span><span class="trust-plus">K+</span></div>
-        <h3>WhatsApp + Telegram</h3>
-        <p>Fresh job openings, course updates, placement guidance and student support community.</p>
-      </div>
-    </div>
-
-    <a
-  href="https://www.linkedin.com/in/balkrishnadhuri"
-  target="_blank"
-  rel="noopener noreferrer"
-  class="mentor-linkedin-card"
->
-  <div class="mentor-linkedin-left">
-    <div class="mentor-avatar">
-      BD
-    </div>
-
-    <div class="mentor-content">
-      <span class="mentor-label">
-        LEAD MENTOR & FOUNDER
-      </span>
-
-      <h3>Mr. Balkrishna Dhuri</h3>
-
-      <p>
-        Automotive Product Design Expert • 12+ Years Domain Industry Experience
-      </p>
-    </div>
-  </div>
-
-  <div class="mentor-button">
-    <span class="mentor-in">in</span>
-
-    <div>
-      <strong>LinkedIn Profile</strong>
-      <small>View Profile ↗</small>
-    </div>
-  </div>
-</a>
-
     </section>
+  );
+}
 
-
-<section class="home-stories-section">
-  <div class="home-stories-inner"><div class="home-stories-header"><h2 class="home-stories-title">Real Student <span>Success Stories</span></h2><p class="home-stories-sub">Freshers, quality engineers, drafters and CAD users who moved towards better design careers.</p></div><div class="home-stories-stats"><div><strong>12+</strong><span>Verified Stories</span></div><div><strong>₹16 LPA</strong><span>Highest Package</span></div><div><strong>3000+</strong><span>Careers Built</span></div></div><div class="home-company-marquee-section"><p class="home-company-marquee-title">Our Students Are Placed In</p><div class="home-company-marquee-row"><div class="home-company-marquee-track toRight" id="companyMarqueeRow1"></div></div><div class="home-company-marquee-row"><div class="home-company-marquee-track toLeft" id="companyMarqueeRow2"></div></div></div><div class="home-stories-grid" id="homeTestimonialsGrid"></div><div class="home-stories-action"><button class="home-stories-btn" id="homeTestimonialsMoreBtn">Show more students</button></div></div>
-</section>
-
-<section class="career-roadmap-section">
-  <div class="career-roadmap-inner"><div class="career-roadmap-header"><span class="career-roadmap-eyebrow">4-Month Career-Ready Roadmap</span><h2 class="career-roadmap-title">From CAD Basics To<br>Job-Ready Design Engineer</h2><p class="career-roadmap-sub">A structured 120-day journey designed to build skills, projects, interview confidence and job direction.</p></div><div class="career-roadmap-stats"><div><strong>120</strong><span>Days</span></div><div><strong>42+</strong><span>Live Sessions</span></div><div><strong>14+</strong><span>Projects</span></div><div><strong>3</strong><span>Mock Interviews</span></div></div><div class="career-road-wrap"><div class="career-road-line"><div class="career-road-fill" id="careerRoadFill"></div></div><div class="career-road-stage active" data-road-stage="0"><div class="road-pin"><span>01</span></div><div class="road-card"><span class="road-days">Days 1–75</span><h3>Core Training & Skill Building</h3><p>Learn CATIA, NX Basics and Domain Concepts Syllabus and hands-on assignments.</p><div class="road-result">Outcome: Strong technical base</div></div></div><div class="career-road-stage" data-road-stage="1"><div class="road-pin"><span>02</span></div><div class="road-card"><span class="road-days">Days 76–85</span><h3>Resume & Interview Preparation</h3><p>Build your resume, prepare self-introduction, technical answers and HR confidence.</p><div class="road-result">Outcome: Interview-ready profile</div></div></div><div class="career-road-stage" data-road-stage="2"><div class="road-pin"><span>03</span></div><div class="road-card"><span class="road-days">From Day 86</span><h3>Genuine Job Sharing Begins</h3><p>Start receiving relevant openings, referral opportunities and placement guidance.</p><div class="road-result">Outcome: Early job exposure</div></div></div><div class="career-road-stage" data-road-stage="3"><div class="road-pin"><span>04</span></div><div class="road-card"><span class="road-days">Days 86–120</span><h3>Real-Time Industry Projects</h3><p>Build portfolio-quality projects using OEM/Tier-1 style workflow and review support.</p><div class="road-result">Outcome: Portfolio + confidence</div></div></div></div><div class="career-roadmap-bottom"><div><h3>By the end, students are not just learning tools.</h3><p>They are building projects, resume confidence, interview readiness and practical design thinking.</p></div><a href="#courses" class="career-roadmap-btn">Start This Roadmap</a></div></div>
-</section>
-
-<footer class="dct-site-footer" id="footer">
-  <div class="dct-footer-inner">
-    <div class="dct-footer-brand">
-      <div class="dct-footer-logo"><span>
-      <img
-            src="/images/dct-logo.png"
-            alt="Digital CAD Training"
-            className="nav-logo-img"
-          />
-      </span></div>
-      <div>
-        <h3>Digital CAD Training</h3>
-        <p>Industry-focused CAD and automotive design training since 2018.</p>
+const DASH_VIEWS = {
+  sessions: (
+    <div className="dx-dv">
+      <h5>All Sessions</h5>
+      <div className="card"><b>Plastic Product Design Course Session 1</b><p>Topic : CATIA Surfacing Session 01</p>
+        <div className="meta"><div><span>Session Date</span>19/06/2025</div><div><span>Session Time</span>8:00 PM To 9:30 PM</div></div>
+        <div className="row"><span>Assignment ›</span><span>Ask a Question ›</span></div><div className="go">Go to Session</div></div>
+    </div>
+  ),
+  syllabus: (
+    <div className="dx-dv">
+      <h5>Syllabus Progress</h5>
+      <div className="card">
+        {[["CATIA Surfacing", "Completed", 100], ["Tooling Direction", "In Progress", 58], ["B-Side Features", "Upcoming", 20]].map(([a, b, w]) => (
+          <div key={a} className="prog"><div><span>{a}</span><strong>{b}</strong></div><i><u style={{ width: `${w}%` }} /></i></div>
+        ))}
       </div>
     </div>
-    <div class="dct-footer-grid">
-      <div>
-        <h4>Office Address</h4>
-        <p>S13, Second Floor, Inspiria Mall,<br/> Nigdi, PCMC,<br/>Pune, Maharashtra, India. <br/>Just look upwards to Inspiria Mall From Nigdi Bus Stop</p>
-      </div>
-      <div>
-        <h4>Contact</h4>
-        <p>Phone: +91 7977508768<br/>WhatsApp: +91 8591719044<br/>Email: digitalcadtraining@gmail.com</p>
-      </div>
-      <div>
-        <h4>Courses</h4>
-        <p>Plastic Product Design<br/>BIW Product Design<br/>Analysis With Ansys<br/>Mould Design</p>
-      </div>
+  ),
+  assignments: (
+    <div className="dx-dv">
+      <h5>Assignments &amp; Feedback</h5>
+      <div className="card"><div className="top"><b>Door Trim B-Side Task</b><em>Due Today</em></div>
+        <p>Submit CAD file with ribs, dog house, locator and draft check screenshots.</p><div className="fb">Tutor Feedback: Improve rib thickness and mounting clearance.</div></div>
     </div>
-    <div class="dct-footer-bottom">© ${new Date().getFullYear()} Digital CAD Training. All rights reserved.</div>
-  </div>
-</footer>
+  ),
+  queries: (
+    <div className="dx-dv">
+      <h5>My Queries</h5>
+      <div className="card"><b>How to decide tooling direction for this door trim?</b>
+        <p>Tutor Reply: Check main Class-A face normal, undercut areas and slider requirement.</p><span className="ok">Resolved</span></div>
+    </div>
+  ),
+};
 
-`;
+function Dashboard() {
+  const [a, setA] = useState("sessions");
+  return (
+    <section className="dx-sec dark">
+      <div className="dx-wrap dx-dash">
+        <div>
+          <Reveal><h2 className="dx-dash-title">Smartly Designed Student<br />Learning Dashboard</h2></Reveal>
+          <div className="dx-acc">
+            {dash.map((d) => (
+              <Reveal key={d.key}>
+                <div className={`item ${a === d.key ? "open" : ""}`}>
+                  <button type="button" onClick={() => setA(d.key)}>{d.title}<span>{a === d.key ? "−" : "+"}</span></button>
+                  <motion.div initial={false} animate={{ height: a === d.key ? "auto" : 0, opacity: a === d.key ? 1 : 0 }} transition={{ duration: 0.35 }} style={{ overflow: "hidden" }}><p>{d.body}</p></motion.div>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+        <Reveal x={40} y={0}>
+          <div className="dx-mock" aria-label="Interactive student dashboard preview">
+            <div className="bar"><i /><i /><i /></div>
+            <div className="body">
+              <aside>
+                <b>▦ Dashboard</b>
+                {[["sessions", "Sessions"], ["assignments", "Assignments"], ["syllabus", "Syllabus"], ["queries", "My Queries"]].map(([k, t]) => (
+                  <button key={k} type="button" className={a === k ? "on" : ""} onClick={() => setA(k)}>{t}</button>
+                ))}
+              </aside>
+              <main>
+                <div className="banner"><div><h4>Got Questions?</h4><p>We are here to help you!</p><span>Ask a question</span></div></div>
+                <AnimatePresence mode="wait"><motion.div key={a} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.28 }}>{DASH_VIEWS[a]}</motion.div></AnimatePresence>
+              </main>
+            </div>
+          </div>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+function Trust() {
+  return (
+    <section className="dx-sec soft" id="about">
+      <div className="dx-wrap" id="trust-verified">
+        <SectionHead eyebrow="TRUSTED LEARNING COMMUNITY" title="Trusted Digital CAD Training" accent="Community"
+          sub="Since 2018, students have followed Digital CAD Training across social platforms, WhatsApp groups and professional communities for CAD, automotive design and placement-oriented guidance." />
+        <div className="dx-grid4 dx-g2">
+          {trustCards.map((c, k) => {
+            const Ic = TRUST_ICON[c.k];
+            const inner = (
+              <>
+                <span className="ico"><Ic size={26} /></span>
+                <div className="cnt"><CountUp to={c.n} /><sup>{c.s}</sup></div>
+                <h3>{c.h}</h3><p>{c.p}</p>
+              </>
+            );
+            return (
+              <Reveal key={c.k} delay={k * 0.08}>
+                {c.href ? <Tilt as="a" href={c.href} target="_blank" rel="noopener noreferrer" className={`dx-tcard ${c.k}`}>{inner}</Tilt> : <Tilt className={`dx-tcard ${c.k}`}>{inner}</Tilt>}
+              </Reveal>
+            );
+          })}
+        </div>
+        <Reveal>
+          <a className="dx-mentor" href="https://www.linkedin.com/in/balkrishnadhuri" target="_blank" rel="noopener noreferrer">
+            <div className="l"><div className="av">BD</div>
+              <div><span>LEAD MENTOR &amp; FOUNDER</span><h3>Mr. Balkrishna Dhuri</h3><p>Automotive Product Design Expert • 12+ Years Domain Industry Experience</p></div></div>
+            <div className="b"><Linkedin size={22} /><div><strong>LinkedIn Profile</strong><small>View Profile ↗</small></div></div>
+          </a>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+function Stories() {
+  const ref = useRef(null);
+  const slide = (d) => ref.current?.scrollBy({ left: d * 380, behavior: "smooth" });
+  const WHITE_LOGOS = ["capgemini.svg", "tata-motors.svg", "segula.png", "shardamotors.png"];
+  const logos = (row) => [...row, ...row].map((f, i) => <div key={i} className={`lg ${WHITE_LOGOS.includes(f) ? "inv" : ""}`}><img src={`/images/company/${f}`} alt="Company logo" loading="lazy" /></div>);
+  return (
+    <section className="dx-sec dark">
+      <div className="dx-wrap">
+        <SectionHead light title="Real Student" accent="Success Stories" sub="Freshers, quality engineers, drafters and CAD users who moved towards better design careers." />
+        <div className="dx-stat3">{stories.map(([a, b]) => <Reveal key={b}><div><strong>{a}</strong><span>{b}</span></div></Reveal>)}</div>
+        <p className="dx-mq-title">Our Students Are Placed In</p>
+      </div>
+      <div className="dx-mq"><div className="track r">{logos(companyRow1)}</div></div>
+      <div className="dx-mq"><div className="track l">{logos(companyRow2)}</div></div>
+      <div className="dx-wrap"><div className="dx-slide-ctl dark"><button type="button" onClick={() => slide(-1)} aria-label="Previous"><ChevronLeft /></button><button type="button" onClick={() => slide(1)} aria-label="Next"><ChevronRight /></button></div></div>
+      <div className="dx-stories" ref={ref}>
+        {testimonials.map((t) => (
+          <article key={t.name + t.company} className="dx-story">
+            <div className="head">
+              <img src={t.image} alt={t.name} loading="lazy" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+              <div><b>{t.name}</b><span>{t.role}</span><em>{t.company}{t.city ? ` • ${t.city}` : ""}</em></div>
+            </div>
+            <div className="hike"><div><small>Before</small><b>{t.previousRole}</b><span>{t.previousPackage}</span></div><ArrowRight size={18} /><div className="now"><small>Now</small><b>{t.role}</b><span>{t.currentPackage}</span></div></div>
+            <p>“{t.story}”</p>
+            <div className="st"><Star size={14} fill="currentColor" /><Star size={14} fill="currentColor" /><Star size={14} fill="currentColor" /><Star size={14} fill="currentColor" /><Star size={14} fill="currentColor" /></div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Roadmap() {
+  const ref = useRef(null);
+  const [act, setAct] = useState(0);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 70%", "end 55%"] });
+  const fill = useSpring(scrollYProgress, { stiffness: 90, damping: 24 });
+  useEffect(() => {
+    const off = scrollYProgress.on("change", (v) => setAct(Math.min(roadmap.length - 1, Math.floor(v * roadmap.length * 1.02))));
+    return () => off();
+  }, [scrollYProgress]);
+  return (
+    <section className="dx-sec soft">
+      <div className="dx-wrap">
+        <SectionHead eyebrow="4-Month Career-Ready Roadmap" title="From CAD Basics To" accent="Job-Ready Design Engineer"
+          sub="A structured 120-day journey designed to build skills, projects, interview confidence and job direction." />
+        <div className="dx-stat4">{roadStats.map(([a, b], k) => <Reveal key={b} delay={k * 0.06}><div><strong>{a}</strong><span>{b}</span></div></Reveal>)}</div>
+        <div className="dx-road" ref={ref}>
+          <div className="line"><motion.i style={{ scaleY: fill }} /></div>
+          {roadmap.map((r, k) => (
+            <Reveal key={r.n} className={`stage ${k <= act ? "act" : ""}`}>
+              <div className="pin">{r.n}</div>
+              <div className="rc"><span className="days">{r.days}</span><h3>{r.t}</h3><p>{r.p}</p><div className="out">{r.o}</div></div>
+            </Reveal>
+          ))}
+        </div>
+        <Reveal>
+          <div className="dx-cta">
+            <div><h3>By the end, students are not just learning tools.</h3><p>They are building projects, resume confidence, interview readiness and practical design thinking.</p></div>
+            <a href="#courses" className="dx-btn pri">Start This Roadmap <ArrowRight size={18} /></a>
+          </div>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+function Footer() {
+  return (
+    <footer className="dx-footer" id="footer">
+      <div className="dx-wrap">
+        <div className="dx-fbrand"><img src="/images/opt/dct-logo.webp" alt="Digital CAD Training" /><div><h3>Digital CAD Training</h3><p>Industry-focused CAD and automotive design training since 2018.</p></div></div>
+        <div className="dx-fgrid">
+          <div><h4>Office Address</h4><p>S13, Second Floor, Inspiria Mall,<br />Nigdi, PCMC,<br />Pune, Maharashtra, India.<br />Just look upwards to Inspiria Mall From Nigdi Bus Stop</p></div>
+          <div><h4>Contact</h4><p>Phone: +91 7977508768<br />WhatsApp: +91 8591719044<br />Email: digitalcadtraining@gmail.com</p></div>
+          <div><h4>Courses</h4><p>Plastic Product Design<br />BIW Product Design<br />Analysis With Ansys<br />Mould Design</p></div>
+        </div>
+        <div className="dx-fbot">© {new Date().getFullYear()} Digital CAD Training. All rights reserved.</div>
+      </div>
+    </footer>
+  );
+}
 
 export default function HomePage() {
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
-  const [menuOpen, setMenuOpen] = useState(false);
-
-  useEffect(() => initHomePageScripts({ navigate }), [navigate]);
-
-  useEffect(() => {
-    const handleDemoClick = (event) => {
-      const target = event.target.closest("[data-demo-route]");
-      if (!target) return;
-
-      event.preventDefault();
-
-      const route = target.getAttribute("data-demo-route");
-      if (!route) return;
-
-      sessionStorage.setItem("dctScrollToDemo", "1");
-      navigate(`${route}#demo`);
-    };
-
-    document.addEventListener("click", handleDemoClick);
-    return () => document.removeEventListener("click", handleDemoClick);
-  }, [navigate]);
-
-  useEffect(() => {
-    let index = 0;
-    const timer = window.setInterval(() => {
-      const stages = Array.from(
-        document.querySelectorAll(".career-road-stage"),
-      );
-      const fill = document.getElementById("careerRoadFill");
-      if (!stages.length) return;
-      index = (index + 1) % stages.length;
-      stages.forEach((stage, i) =>
-        stage.classList.toggle("active", i === index),
-      );
-      if (fill) fill.style.width = `${((index + 1) / stages.length) * 100}%`;
-      if (window.innerWidth <= 768) {
-        stages[index]?.scrollIntoView({
-          behavior: "smooth",
-          block: "nearest",
-          inline: "center",
-        });
-      }
-    }, 2600);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  const dashLink = !user
-    ? "/auth/login"
-    : user.role?.toUpperCase() === "ADMIN"
-      ? "/admin/dashboard"
-      : user.role?.toUpperCase() === "TUTOR"
-        ? "/tutor/batches"
-        : "/student/courses";
-
-  const firstInitial = user?.name?.[0]?.toUpperCase() || "";
-  const firstName = user?.name?.split(" ")[0] || "";
-
+  const { user } = useAuth();
+  const dashLink = !user ? "/auth/login" : user.role?.toUpperCase() === "ADMIN" ? "/admin/dashboard" : user.role?.toUpperCase() === "TUTOR" ? "/tutor/batches" : "/student/courses";
+  const goDemo = (route) => { sessionStorage.setItem("dctScrollToDemo", "1"); navigate(`${route}#demo`); };
   return (
-    <div className="dct-home-page">
-      <nav>
-        <a href="/" className="logo">
-          <img
-            src="/images/real_dct_logo.png"
-            alt="Digital CAD Training"
-            className="nav-logo-img"
-          />
-        </a>
-        <ul className="nav-links">
-          <li>
-            <a href="#" className="active">
-              Home
-            </a>
-          </li>
-          <li>
-            <a href="#about">About</a>
-          </li>
-          <li>
-            <a href="#courses">Courses</a>
-          </li>
-          <li>
-            <a href="#footer">Contact Us</a>
-          </li>
-          <li>
-            <a href="#trust-verified">Social Media Trust</a>
-          </li>
-        </ul>
-        <div className="nav-right">
-          <div className="nav-phone">
-            <div className="phone-icon">
-              <svg viewBox="0 0 24 24">
-                <path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.39 21 3 13.61 3 4.5a1 1 0 011-1H7.5a1 1 0 011 1c0 1.25.2 2.45.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z" />
-              </svg>
-            </div>
-            <span>
-              <a
-                href="tel:+917977508768"
-                aria-label="Call Digital CAD Training"
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "10px",
-                  textDecoration: "none",
-                  flexShrink: 0,
-                  marginLeft: "8px",
-                }}
-              >
-
-                <span
-                  style={{
-                    color: "#0667c8",
-                    fontSize: "30px",
-                    fontWeight: 800,
-                    lineHeight: 1,
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  +91 7977508768
-                </span>
-              </a>
-            </span>
+    <div className="dx-home" id="top">
+      <Nav user={user} dashLink={dashLink} />
+      <section className="dx-hero">
+        <div className="dx-grid-bg" /><Blueprint /><i className="dx-glow g1" /><i className="dx-glow g2" />
+        <div className="dx-wrap dx-hero-in">
+          <div className="dx-hero-t">
+            <h1><motion.span initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7 }}>Industry-Focused<br />Advanced <WordRotator /><br />Courses</motion.span></h1>
+            <motion.p initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25, duration: 0.7 }}>
+              Designed To Equip Engineers With Practical, Industry-Relevant Skills<br />Through Advanced, Real-World Domain Training.
+            </motion.p>
+            <motion.div className="dx-hero-cta" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45, duration: 0.7 }}>
+              <a href="#courses" className="dx-btn pri lg">Checkout Our Courses <ArrowRight size={19} /></a>
+            </motion.div>
+            <motion.ul className="dx-hero-pts" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.9 }}>
+              <li><Check size={15} />CADPOINT Authorized Partner</li><li><Check size={15} />Since 2018</li><li><Check size={15} />3000+ Careers Built</li>
+            </motion.ul>
           </div>
-          <div className="nav-divider" />
-          {user ? (
-            <a href={dashLink} className="nav-user-btn">
-              <div className="nav-user-avatar">{firstInitial}</div>
-              <span className="nav-user-name">{firstName}</span>
-              <span className="nav-user-arrow">▾</span>
-            </a>
-          ) : (
-            <a href="/auth/login" className="nav-login-btn">
-              <svg viewBox="0 0 24 24">
-                <path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z" />
-              </svg>
-              <span className="nav-login-text">Login</span>
-            </a>
-          )}
+          <motion.div initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.3, duration: 0.9 }}><Hero360 /></motion.div>
         </div>
-        <button
-          className="hamburger"
-          onClick={() => setMenuOpen((v) => !v)}
-          aria-label="Toggle menu"
-        >
-          <span
-            style={{
-              transform: menuOpen ? "translateY(7px) rotate(45deg)" : "",
-            }}
-          />
-          <span style={{ opacity: menuOpen ? 0 : 1 }} />
-          <span
-            style={{
-              transform: menuOpen ? "translateY(-7px) rotate(-45deg)" : "",
-            }}
-          />
-        </button>
-      </nav>
-      <div className={`mobile-menu${menuOpen ? " open" : ""}`}>
-        <ul>
-          {[
-            ["Home", "#"],
-            ["About", "#"],
-            ["Courses", "#courses"],
-            ["Contact Us", "#"],
-            ["Tutor", "/auth/tutor-register"],
-          ].map(([label, href]) => (
-            <li key={label}>
-              <a href={href} onClick={() => setMenuOpen(false)}>
-                {label}
-              </a>
-            </li>
-          ))}
-        </ul>
-        <div className="mobile-menu-bottom">
-          <div className="mob-phone">
-            <div className="phone-icon" style={{ width: 28, height: 28 }}>
-              <svg viewBox="0 0 24 24" fill="#fff" width="13" height="13">
-                <path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.39 21 3 13.61 3 4.5a1 1 0 011-1H7.5a1 1 0 011 1c0 1.25.2 2.45.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z" />
-              </svg>
-            </div>
-            <span>+91 1234567890</span>
-          </div>
-          {user ? (
-            <>
-              <a
-                href={dashLink}
-                className="mob-login"
-                onClick={() => setMenuOpen(false)}
-              >
-                My Dashboard ({firstName})
-              </a>
-              <button
-                className="mob-login"
-                style={{ color: "#dc2626" }}
-                onClick={() => {
-                  logout();
-                  setMenuOpen(false);
-                }}
-              >
-                Logout
-              </button>
-            </>
-          ) : (
-            <a
-              href="/auth/login"
-              className="mob-login"
-              onClick={() => setMenuOpen(false)}
-            >
-              Login / My Account
-            </a>
-          )}
-        </div>
+      </section>
+      <Courses goDemo={goDemo} />
+      <Dashboard />
+      <Trust />
+      <Stories />
+      <Roadmap />
+      <Footer />
+      <div className="dx-mbar">
+        <a href="tel:+917977508768"><Phone size={18} />Call</a>
+        <a href={`https://wa.me/${WA}`} target="_blank" rel="noopener noreferrer"><MessageCircle size={18} />WhatsApp</a>
+        <a href="#courses" className="main">Courses <ArrowRight size={16} /></a>
       </div>
-      <div dangerouslySetInnerHTML={{ __html: homepageHtml }} />
     </div>
   );
 }

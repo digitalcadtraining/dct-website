@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { courseApi } from "../../services/api.js";
+import "../../styles/dx-course.css";
+import { useDxMotion } from "../../utils/dxMotion.js";
 
 const C = {
   navy: "#08072D",
@@ -78,53 +80,13 @@ const DEFAULT_INFO_ITEMS = [
   },
 ];
 
-const PAGE_CSS = `
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800;900&display=swap');
-.dct-course-page,.dct-course-page *{box-sizing:border-box}.dct-course-page{--course-max:1380px;--course-pad:clamp(16px,4vw,64px);min-height:100vh;background:#fff;color:${C.dark};font-family:'DM Sans',system-ui,sans-serif;overflow-x:hidden}.dct-course-shell{width:min(var(--course-max),calc(100% - (var(--course-pad)*2)));margin:auto}.dct-course-nav{position:sticky;top:0;z-index:100;height:72px;background:rgba(255,255,255,.96);border-bottom:1px solid #E6EEF5;backdrop-filter:blur(14px)}.dct-course-nav-inner{height:72px;display:flex;align-items:center;justify-content:space-between;gap:20px}.dct-course-logo{display:inline-flex;align-items:center;border:0;background:transparent;cursor:pointer}.dct-course-logo img,.nav-logo-img{height:52px;width:auto;display:block;object-fit:contain}.dct-course-nav-links{display:flex;align-items:center;gap:clamp(12px,2.5vw,28px);font-size:14px;font-weight:800}.dct-course-nav-links a,.dct-course-nav-links button{color:${C.dark};text-decoration:none;background:transparent;border:0;font-family:inherit;font-weight:800;cursor:pointer}.dct-course-nav-cta{min-height:44px;padding:0 24px;border-radius:12px;color:#fff!important;background:linear-gradient(135deg,${C.blueDark},${C.blue2})!important;box-shadow:0 12px 26px rgba(3,126,196,.25)}
-.dct-course-hero{position:relative;overflow:hidden;background:linear-gradient(120deg,${C.navy} 0%,#07133C 46%,#052B45 100%);color:#fff}.dct-course-hero:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:42px 42px}.dct-course-hero-inner{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(340px,.58fr);gap:clamp(32px,6vw,92px);align-items:center;min-height:610px;padding-block:clamp(48px,7vw,92px)}.dct-course-kicker{display:inline-flex;align-items:center;padding:9px 16px;border-radius:999px;background:${C.yellow};color:${C.dark};font-size:13px;font-weight:900;margin-bottom:22px}.dct-course-eyebrow{display:block;margin-bottom:16px;color:#64D2FF;font-size:13px;font-weight:900;letter-spacing:.28em;text-transform:uppercase}.dct-course-title{margin:0 0 18px;max-width:780px;color:#fff;font-size:clamp(44px,6.3vw,92px);line-height:.95;font-weight:900;letter-spacing:-.055em}.dct-course-tagline{margin:0 0 22px;color:#77D9FF;font-size:clamp(22px,2.5vw,38px);line-height:1.16;font-weight:900;letter-spacing:-.035em}.dct-course-desc{max-width:760px;margin:0 0 28px;color:rgba(255,255,255,.88);font-size:clamp(16px,1.35vw,21px);line-height:1.72;font-weight:600}.dct-course-actions{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:24px}.dct-course-btn{min-height:56px;padding:0 28px;border-radius:14px;border:1.5px solid rgba(255,255,255,.20);display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:16px;font-weight:900;text-decoration:none;cursor:pointer;font-family:inherit;transition:.18s}.dct-course-btn.primary{border-color:transparent;background:linear-gradient(135deg,${C.blueDark},${C.blue2});box-shadow:0 18px 35px rgba(3,126,196,.32)}.dct-course-btn.secondary{background:rgba(255,255,255,.08)}.dct-course-btn:hover{transform:translateY(-2px)}
-.dct-course-pills{display:flex;flex-wrap:wrap;gap:10px}.dct-course-pill{min-height:46px;padding:0 18px;border-radius:999px;display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18);color:rgba(255,255,255,.95);font-size:13px;font-weight:900;box-shadow:0 12px 28px rgba(0,0,0,.14);animation:dctSoftRise .7s ease both}.dct-course-pill:hover{transform:translateY(-3px);background:rgba(255,255,255,.15)}.dct-course-stars{color:#FFEB3A;letter-spacing:1px;font-size:14px;text-shadow:0 0 14px rgba(255,235,58,.35)}@keyframes dctSoftRise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
-.dct-course-offer-card{width:100%;max-width:430px;justify-self:end;background:#fff;color:${C.dark};border-radius:28px;padding:clamp(22px,3vw,34px);box-shadow:0 30px 70px rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.35)}.dct-course-offer-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:26px}.dct-course-offer-label{color:${C.blueDark};font-size:13px;font-weight:900;letter-spacing:.18em;text-transform:uppercase}.dct-course-save{padding:8px 12px;border-radius:999px;background:#DCFCE7;color:#15803D;font-size:13px;font-weight:900}.dct-course-price-row{display:flex;align-items:baseline;gap:14px;margin-bottom:8px}.dct-course-price{font-size:clamp(38px,4vw,54px);line-height:1;font-weight:900;letter-spacing:-.055em}.dct-course-slash{color:${C.muted};text-decoration:line-through;font-size:18px;font-weight:800}.dct-course-saving{color:${C.muted};font-weight:700;margin-bottom:24px}.dct-course-offer-actions{display:grid;gap:12px;margin-bottom:22px}.dct-course-offer-actions .dct-course-btn{width:100%;min-height:54px}.dct-course-fomo{margin:14px 0 16px;border-radius:18px;padding:13px 14px;border:1px solid rgba(249,115,22,.22);background:linear-gradient(135deg,#FFF7ED,#FFFBEB);box-shadow:0 14px 32px rgba(249,115,22,.10)}.dct-course-fomo.scheduled{border-color:rgba(3,126,196,.22);background:linear-gradient(135deg,#EFF8FF,#F8FBFF)}.dct-course-fomo-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}.dct-course-fomo-kicker{font-size:10px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:#9A3412}.dct-course-fomo.scheduled .dct-course-fomo-kicker{color:${C.blueDark}}.dct-course-fomo-time{font-size:13px;font-weight:900;color:${C.dark};white-space:nowrap}.dct-course-fomo-copy{margin:0;color:${C.text};font-size:12px;line-height:1.45;font-weight:800}.dct-course-fomo-track{height:7px;border-radius:999px;overflow:hidden;background:rgba(154,52,18,.13);margin-top:10px}.dct-course-fomo-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#EA580C,#FACC15);transition:width .35s ease}.dct-course-fomo.scheduled .dct-course-fomo-fill{background:linear-gradient(90deg,${C.blueDark},${C.blue2})}
-.dct-course-emi{margin:4px 0 18px;border:1px solid ${C.border};border-radius:16px;background:#F8FBFE;overflow:hidden}.dct-course-emi-btn{width:100%;min-height:42px;padding:0 14px;border:0;background:transparent;display:flex;align-items:center;justify-content:space-between;gap:12px;color:${C.blueDark};font-family:inherit;font-size:13px;font-weight:900;cursor:pointer}.dct-course-emi-panel{border-top:1px solid ${C.border};padding:12px 14px;display:grid;gap:9px}.dct-course-emi-row{display:flex;align-items:center;justify-content:space-between;gap:14px;font-size:12px;font-weight:800;color:${C.text}}.dct-course-emi-row strong{color:${C.dark};font-size:13px}.dct-course-emi-note{margin:2px 0 0;color:${C.muted};font-size:11px;line-height:1.45;font-weight:700}.dct-course-info-panel{display:grid;gap:12px;margin-bottom:20px}.dct-course-info-item{padding:14px 16px;border-radius:16px;background:${C.lightBg};border:1px solid ${C.border}}.dct-course-info-item strong{display:block;color:${C.blueDark};font-size:14px;font-weight:900;margin-bottom:5px}.dct-course-info-item span{display:block;color:${C.text};font-size:14px;line-height:1.5;font-weight:700}
-.dct-course-stats-strip{background:${C.lightBg};border-bottom:1px solid ${C.border}}.dct-course-stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:24px 0}.dct-course-stat{min-height:92px;padding:20px 22px;border-radius:18px;background:#fff;border:1px solid ${C.border};box-shadow:0 10px 28px rgba(2,73,129,.06)}.dct-course-stat strong{display:block;color:${C.blueDark};font-size:30px;line-height:1;font-weight:900;letter-spacing:-.04em;margin-bottom:8px}.dct-course-stat span{color:${C.text};font-size:14px;font-weight:800}.dct-course-section{padding:clamp(54px,7vw,92px) 0}.dct-course-section.alt{background:${C.lightBg}}.dct-course-section.dark{position:relative;overflow:hidden;background:#050A0E;color:#fff}.dct-course-section-head{max-width:820px;margin-bottom:34px}.dct-course-center-head{max-width:860px;margin:0 auto 40px;text-align:center}.dct-course-label{display:block;margin-bottom:12px;color:${C.blue2};font-size:13px;font-weight:900;letter-spacing:.22em;text-transform:uppercase}.dct-course-section-title{margin:0;color:${C.dark};font-size:clamp(34px,4.2vw,64px);line-height:1.04;font-weight:900;letter-spacing:-.055em}.dct-course-section.dark .dct-course-section-title{color:#fff}.dct-course-section-title span{color:${C.blue}}.dct-course-section-copy{margin:16px 0 0;color:${C.muted};font-size:17px;line-height:1.75;font-weight:600}.dct-course-section.dark .dct-course-section-copy{color:rgba(255,255,255,.76)}
-.dct-course-join-grid,.dct-course-outcome-grid,.dct-course-include-grid{display:grid;gap:16px}.dct-course-join-grid{grid-template-columns:repeat(5,1fr)}.dct-course-outcome-grid,.dct-course-include-grid{grid-template-columns:repeat(3,1fr)}.dct-course-card{background:#fff;border:1px solid ${C.border};border-radius:22px;padding:22px;box-shadow:0 18px 44px rgba(2,73,129,.07);transition:.22s}.dct-course-card:hover{transform:translateY(-4px)}.dct-course-card-icon{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;margin-bottom:16px;background:${C.lightBg};color:${C.blueDark};font-size:20px;font-weight:900}.dct-course-card h3{margin:0 0 8px;color:${C.dark};font-size:18px;line-height:1.25;font-weight:900}.dct-course-card p{margin:0;color:${C.muted};line-height:1.6;font-weight:600}
-.dct-course-roadmap{border:1px solid ${C.border};border-radius:28px;overflow:hidden;background:#fff;box-shadow:0 18px 50px rgba(2,73,129,.08)}.dct-course-range-tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:14px;background:#F7FBFE;border-bottom:1px solid ${C.border}}.dct-course-range-tab{min-height:52px;border:1px solid ${C.border};border-radius:14px;background:#fff;color:${C.blueDark};font-family:inherit;font-weight:900;cursor:pointer}.dct-course-range-tab.active{background:linear-gradient(135deg,${C.blueDark},${C.blue2});color:#fff;border-color:transparent;box-shadow:0 12px 26px rgba(3,126,196,.18)}.dct-course-session-list{display:grid;gap:12px;padding:20px}.dct-course-session-row{display:grid;grid-template-columns:64px 1fr auto;gap:16px;align-items:center;padding:16px;border:1px solid ${C.border};border-radius:18px;background:#fff}.dct-course-session-no{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:${C.lightBg};color:${C.blueDark};font-weight:900}.dct-course-session-row h4{margin:0 0 4px;color:${C.dark};font-size:17px;font-weight:900}.dct-course-session-row p{margin:0;color:${C.muted};font-size:13px;font-weight:700}.dct-course-session-chip{padding:8px 12px;border-radius:999px;background:#EFF8FF;color:${C.blueDark};font-size:12px;font-weight:900;white-space:nowrap}.dct-course-syllabus-action{display:flex;justify-content:center;margin:-18px 0 26px}.dct-course-download-btn{min-height:48px;padding:0 22px;border-radius:14px;background:linear-gradient(135deg,${C.blueDark},${C.blue2});color:#fff;text-decoration:none;font-weight:900;display:inline-flex;align-items:center;justify-content:center}
-.dct-course-project-grid{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(330px,410px);gap:22px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 4px 20px}.dct-course-project-card{scroll-snap-align:start;border:1px solid rgba(255,255,255,.12);border-radius:24px;overflow:hidden;background:rgba(255,255,255,.06);backdrop-filter:blur(8px);color:#fff}.dct-course-project-visual{background:#07111B;padding:12px}.dct-course-project-dual{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dct-course-project-image-label{display:inline-flex;margin-bottom:8px;padding:6px 9px;border-radius:999px;background:rgba(255,255,255,.1);color:rgba(255,255,255,.82);font-size:10px;font-weight:900;text-transform:uppercase}.dct-course-project-visual img{
-  width:100%;
-  height:100%;
-  display:block;
-  object-fit:contain;
-  border-radius:14px;
-}.dct-course-project-body{padding:20px}.dct-course-project-body h3{margin:0 0 8px;font-size:20px;font-weight:900}.dct-course-project-body p{margin:0;color:rgba(255,255,255,.72);line-height:1.65;font-size:14px;font-weight:600}.dct-course-project-meta{display:flex;justify-content:space-between;gap:12px;margin-top:16px;color:rgba(255,255,255,.82);font-size:12px;font-weight:900}.dct-course-project-slider-note{margin-top:14px;color:rgba(255,255,255,.62);font-size:13px;font-weight:800;text-align:center}
-.dct-course-company-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}.dct-course-company-toolbar span{color:${C.muted};font-weight:800}.dct-course-company-next{min-height:46px;padding:0 18px;border-radius:14px;border:0;background:linear-gradient(135deg,${C.blueDark},${C.blue2});color:#fff;font-family:inherit;font-weight:900;cursor:pointer}.dct-course-company-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}.dct-course-company{min-height:64px;display:grid;place-items:center;border-radius:16px;border:1px solid ${C.border};background:#fff;color:${C.dark};font-size:14px;font-weight:900;text-align:center;padding:10px}.dct-course-demo-head{max-width:850px;margin:0 auto 28px;text-align:center}.dct-course-demo-head h2{margin:12px 0;color:${C.dark};font-size:clamp(34px,4.2vw,58px);font-weight:900}.dct-course-demo-head h2 span{color:${C.blue}}.dct-course-demo-head p{margin:0 auto;color:${C.muted};font-size:17px;line-height:1.7;font-weight:650;max-width:720px}.dct-course-video-frame{position:relative;width:min(980px,100%);margin:0 auto;border-radius:28px;overflow:hidden;background:#050A0E;box-shadow:0 28px 80px rgba(2,73,129,.18);border:1px solid ${C.border}}.dct-course-video-frame:before{content:"";display:block;padding-top:56.25%}.dct-course-video-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.dct-course-demo-open{display:flex;justify-content:center;margin-top:20px}.dct-course-demo-open a{min-height:50px;padding:0 24px;border-radius:14px;background:linear-gradient(135deg,${C.blueDark},${C.blue2});color:#fff;text-decoration:none;font-weight:900;display:inline-flex;align-items:center;justify-content:center}
-.dct-course-faq-list{max-width:940px;margin:0 auto;display:grid;gap:12px}.dct-course-faq-item{border:1px solid ${C.border};border-radius:18px;background:#fff;overflow:hidden}.dct-course-faq-btn{width:100%;padding:20px 22px;border:0;background:transparent;color:${C.dark};display:flex;justify-content:space-between;gap:16px;align-items:center;font-family:inherit;font-size:17px;font-weight:900;text-align:left;cursor:pointer}.dct-course-faq-icon{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:${C.lightBg};color:${C.blueDark};font-size:20px;flex:0 0 auto}.dct-course-faq-item.open .dct-course-faq-icon{transform:rotate(45deg);background:${C.blue};color:#fff}.dct-course-faq-content{max-height:0;overflow:hidden;transition:max-height .32s ease,opacity .24s ease;opacity:0}.dct-course-faq-item.open .dct-course-faq-content{max-height:520px;opacity:1}.dct-course-faq-answer{padding:0 22px 22px;color:${C.muted};line-height:1.75;font-weight:600}.dct-course-faq-answer ul{margin:10px 0 0 18px;padding:0}.dct-course-trust-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:24px;align-items:stretch}.dct-course-trust-panel{padding:clamp(24px,3vw,42px);border-radius:28px;background:linear-gradient(135deg,${C.navy} 0%,${C.blueDark} 62%,${C.blue2} 100%);color:#fff;box-shadow:0 26px 70px rgba(2,73,129,.22)}.dct-course-trust-eyebrow{display:inline-flex;padding:8px 12px;border-radius:999px;background:${C.yellow};color:${C.dark};font-size:12px;font-weight:900;text-transform:uppercase;margin-bottom:18px}.dct-course-trust-panel h2{margin:0 0 16px;font-size:clamp(30px,4vw,56px);line-height:1.02;font-weight:900}.dct-course-trust-panel p{margin:0;color:rgba(255,255,255,.78);font-size:16px;line-height:1.75;font-weight:650}.dct-course-trust-mini-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:28px}.dct-course-trust-mini-stats div{padding:16px;border-radius:18px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14)}.dct-course-trust-mini-stats strong{display:block;color:#fff;font-size:22px;font-weight:900}.dct-course-trust-mini-stats span{color:rgba(255,255,255,.72);font-size:12px;font-weight:800}.dct-course-proof-list{display:grid;gap:14px}.dct-course-proof-card{padding:20px;border-radius:22px;background:#fff;border:1px solid ${C.border};box-shadow:0 14px 36px rgba(2,73,129,.08)}.dct-course-proof-card strong{display:block;color:${C.dark};font-size:17px;font-weight:900;margin-bottom:7px}.dct-course-proof-card p{margin:0;color:${C.muted};line-height:1.62;font-size:14px;font-weight:650}.dct-course-package-band{display:grid;grid-template-columns:1fr auto;gap:20px;align-items:center;margin-top:26px;padding:24px;border-radius:24px;background:${C.lightBg};border:1px solid ${C.border}}.dct-course-package-band h3{margin:0 0 6px;color:${C.dark};font-size:22px;font-weight:900}.dct-course-package-band p{margin:0;color:${C.muted};font-size:14px;font-weight:700;line-height:1.6}.dct-course-bottom-cta{position:fixed;left:16px;right:16px;bottom:14px;z-index:120;display:none;grid-template-columns:1fr auto;align-items:center;gap:12px;padding:12px;border-radius:18px;background:rgba(255,255,255,.96);box-shadow:0 18px 50px rgba(0,0,0,.2);border:1px solid ${C.border};backdrop-filter:blur(12px)}.dct-course-bottom-cta strong{display:block;color:${C.dark};font-size:14px}.dct-course-bottom-cta span{display:block;color:${C.muted};font-size:12px;font-weight:700}
-@media(max-width:1180px){.dct-course-hero-inner{grid-template-columns:1fr;min-height:auto}.dct-course-offer-card{justify-self:start;max-width:620px}.dct-course-join-grid{grid-template-columns:repeat(3,1fr)}.dct-course-company-grid{grid-template-columns:repeat(4,1fr)}}@media(max-width:980px){.dct-course-nav-links a{display:none}.dct-course-stats-grid,.dct-course-outcome-grid,.dct-course-include-grid{grid-template-columns:repeat(2,1fr)}.dct-course-company-grid{grid-template-columns:repeat(2,1fr)}.dct-course-range-tabs{grid-template-columns:repeat(3,1fr)}}@media(max-width:720px){.dct-course-page{--course-pad:16px}.dct-course-nav,.dct-course-nav-inner{height:64px}.dct-course-logo img,.nav-logo-img{height:44px}.dct-course-nav-cta{min-height:40px;padding:0 14px;font-size:13px}.dct-course-hero-inner{padding-block:34px 42px}.dct-course-title{font-size:clamp(42px,15vw,64px)}.dct-course-actions{display:grid}.dct-course-btn{width:100%}.dct-course-trust-grid,.dct-course-stats-grid,.dct-course-join-grid,.dct-course-outcome-grid,.dct-course-include-grid{grid-template-columns:1fr}.dct-course-project-grid{grid-auto-columns:minmax(290px,88vw)}.dct-course-project-dual{
-  display:grid;
-  grid-template-columns:repeat(2,1fr);
-  gap:14px;
-}.dct-course-project-image-box{
-  width:100%;
-  height:150px;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-
-  background:#47407a;
-  border-radius:16px;
-  border:1px solid rgba(255,255,255,.12);
-  overflow:hidden;
-}
-
-.dct-course-project-image-box img{
-  max-width:90%;
-  max-height:90%;
-  object-fit:contain;
-  display:block;
-}dct-course-company-grid{grid-template-columns:1fr}.dct-course-range-tabs{grid-template-columns:repeat(2,1fr)}.dct-course-session-row{grid-template-columns:48px 1fr}.dct-course-session-chip{grid-column:2;justify-self:start}.dct-course-trust-mini-stats{grid-template-columns:1fr}.dct-course-package-band{grid-template-columns:1fr}.dct-course-company-toolbar{flex-direction:column;align-items:stretch}.dct-course-bottom-cta{display:grid}}
-`;
+const PAGE_CSS = "";
 
 function asset(path = "") {
   if (!path) return "";
   if (path.startsWith("http") || path.startsWith("/")) return path;
+  const opt = path.match(/^images\/Projects\/(p\d+-(?:cad|car))\.png$/);
+  if (opt) return `${import.meta.env.BASE_URL}images/opt/Projects/${opt[1]}.webp`;
   return `${import.meta.env.BASE_URL}${path}`;
 }
 
@@ -412,9 +374,186 @@ function RichAnswer({ answer }) {
   return <p>{answer}</p>;
 }
 
+const HERO_IMG = {
+  "plastic-product-design": "/images/opt/courses/plastic.webp",
+  "biw-product-design": "/images/opt/courses/biw.webp",
+  "analysis-with-ansys": "/images/opt/courses/ansys.webp",
+  "mould-design": "/images/opt/courses/mould.webp",
+};
+const TAB_ITEMS = [["top", "Overview"], ["roadmap", "Roadmap"], ["projects", "Projects"], ["demo", "Demo"], ["faq", "FAQ"]];
+
+function CourseTabs() {
+  const [active, setActive] = useState("top");
+  useEffect(() => {
+    const ids = TAB_ITEMS.map(([id]) => id);
+    const onScroll = () => {
+      let cur = "top";
+      ids.forEach((id) => {
+        const el = id === "top" ? null : document.getElementById(id);
+        if (el && el.getBoundingClientRect().top < window.innerHeight * 0.4) cur = id;
+      });
+      setActive(cur);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  const go = (id) => {
+    if (id === "top") window.scrollTo({ top: 0, behavior: "smooth" });
+    else document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  return (
+    <div className="dct-course-tabs" role="tablist">
+      <div className="dct-course-shell dct-course-tabs-in">
+        {TAB_ITEMS.map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={active === id} className={active === id ? "on" : ""} onClick={() => go(id)}>{label}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const SKILL_COLORS = ["#0D92DB", "#12B5A6", "#7C5CFF", "#F59E0B", "#EF5DA8", "#22C55E"];
+
+function WhoCanJoin({ items, onEnroll }) {
+  const [sel, setSel] = useState(-1);
+  return (
+    <div className="dct-who">
+      <div className="dct-who-caps">
+        {items.map((item, i) => (
+          <button key={item} type="button" aria-pressed={sel === i} className={`dct-who-cap ${sel === i ? "on" : ""}`} onClick={() => setSel(sel === i ? -1 : i)}>
+            <span>{sel === i ? "✓" : i + 1}</span>{item}
+          </button>
+        ))}
+      </div>
+      <div className="dct-who-result" aria-live="polite">
+        {sel >= 0 ? (
+          <div key={sel} className="dct-who-msg">
+            <div><b>You are eligible!</b><span>{items[sel]} can join this course.</span></div>
+            <button type="button" className="dct-course-btn primary" onClick={onEnroll}>Register Now</button>
+          </div>
+        ) : (
+          <p className="dct-who-hint">Tap your profile to check eligibility</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TrustCopy({ text }) {
+  const [more, setMore] = useState(false);
+  return (
+    <>
+      <p className={`dct-trust-copy ${more ? "open" : ""}`}>{text}</p>
+      <button type="button" className="dct-trust-more" onClick={() => setMore(!more)}>{more ? "Show less" : "Read more"}</button>
+    </>
+  );
+}
+
+function TrustList({ proofs }) {
+  const [open, setOpen] = useState(-1);
+  return (
+    <div className="dct-course-proof-list">
+      {proofs.map((item, i) => (
+        <div key={item.title} className={`dct-acc ${open === i ? "open" : ""}`}>
+          <button type="button" aria-expanded={open === i} onClick={() => setOpen(open === i ? -1 : i)}>
+            <span className="tick">✓</span><strong>{item.title}</strong><i>+</i>
+          </button>
+          <div className="dct-acc-body"><div><p>{item.text}</p></div></div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SkillMeter({ items, onEnroll }) {
+  const wrap = useRef(null);
+  const rows = useRef([]);
+  const pctEl = useRef(null);
+  const [pop, setPop] = useState(false);
+  useEffect(() => {
+    let raf = 0;
+    let fired = false;
+    let started = false;
+    const calc = () => {
+      raf = 0;
+      const el = wrap.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const vh = window.innerHeight;
+      const start = vh * 0.82;
+      const end = vh * 0.62;
+      const p = Math.min(1, Math.max(0, (start - r.top) / (start - end + r.height)));
+      const n = items.length || 1;
+      rows.current.forEach((row, i) => {
+        if (!row) return;
+        const f = Math.min(1, Math.max(0, p * n - i));
+        row.style.setProperty("--f", f.toFixed(3));
+        row.classList.toggle("ok", f >= 0.999);
+        const pv = row.querySelector(".pv");
+        if (pv) pv.textContent = `${Math.round(f * 100)}%`;
+      });
+      if (pctEl.current) pctEl.current.textContent = String(Math.round(p * 100));
+      el.style.setProperty("--p", p.toFixed(3));
+      el.classList.toggle("full", p >= 0.995);
+      if (p > 0.02 && p < 0.95) started = true;
+      if (p >= 0.995 && started && !fired) { fired = true; setPop(true); }
+    };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(calc); };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    calc();
+    return () => { window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); if (raf) cancelAnimationFrame(raf); };
+  }, [items]);
+  useEffect(() => {
+    if (!pop) return undefined;
+    const k = (e) => { if (e.key === "Escape") setPop(false); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [pop]);
+  const dots = useMemo(() => Array.from({ length: 26 }, (_, i) => ({ x: (i * 37) % 100, d: (i % 7) * 0.12, c: SKILL_COLORS[i % 6], r: (i * 53) % 360 })), []);
+  return (
+    <div className="dct-skill" ref={wrap}>
+      <div className="dct-skill-top">
+        <div className="big"><span ref={pctEl}>0</span><small>%</small></div>
+        <div className="mid">
+          <strong>Job-readiness meter</strong>
+          <div className="track"><i /></div>
+          <em>Scroll to build every skill</em><em className="done">100% skills covered. Job ready!</em>
+        </div>
+      </div>
+      <div className="dct-skill-list">
+        {items.map((it, i) => (
+          <div key={it} className="dct-skill-row" ref={(el) => { rows.current[i] = el; }} style={{ "--c": SKILL_COLORS[i % SKILL_COLORS.length] }}>
+            <div className="n"><span>{i + 1}</span><svg viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg></div>
+            <div className="t">{it}</div>
+            <b className="pv">0%</b>
+            <div className="bar"><i /></div>
+          </div>
+        ))}
+      </div>
+      {pop && (
+        <div className="dct-pop" role="dialog" aria-modal="true" onClick={() => setPop(false)}>
+          <div className="dct-pop-card" onClick={(e) => e.stopPropagation()}>
+            <div className="dct-confetti" aria-hidden="true">{dots.map((d, i) => <i key={i} style={{ left: `${d.x}%`, background: d.c, animationDelay: `${d.d}s`, transform: `rotate(${d.r}deg)` }} />)}</div>
+            <div className="trophy">🏆</div>
+            <h3>Congratulations!</h3>
+            <p>You have covered 100% of the skills that make you job-ready in this course.</p>
+            <div className="pop-act">
+              <button type="button" className="dct-course-btn primary" onClick={() => { setPop(false); onEnroll(); }}>Register Now</button>
+              <button type="button" className="dct-course-btn secondary" onClick={() => setPop(false)}>Keep Exploring</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function CoursePage({ course }) {
   const navigate = useNavigate();
   const location = useLocation();
+  useDxMotion();
   const [openFaq, setOpenFaq] = useState(0);
   const [activeRange, setActiveRange] = useState(0);
   const [companyPage, setCompanyPage] = useState(0);
@@ -589,7 +728,7 @@ export default function CoursePage({ course }) {
     course.demoYoutubeUrl ||
     course.youtubeDemoUrl ||
     course.demoUrl ||
-    "https://youtu.be/kZun40PNWjQ?si=txE-QkI0mn47QBLj";
+    "https://youtu.be/FzzOi9Shej0";
   const demoEmbedUrl = getYoutubeEmbedUrl(demoUrl);
   const companyList = placements.length >= 50 ? placements : DEFAULT_COMPANIES;
   const companyStart = companyPage * 10;
@@ -682,6 +821,9 @@ export default function CoursePage({ course }) {
       </nav>
 
       <section className="dct-course-hero">
+        <div className="dct-course-hero-media" aria-hidden="true">
+          <img src={HERO_IMG[course.slug] || "/images/opt/courses/plastic.webp"} alt="" />
+        </div>
         <div className="dct-course-shell dct-course-hero-inner">
           <div>
             {course.badge && (
@@ -851,6 +993,7 @@ export default function CoursePage({ course }) {
         </div>
       </div>
 
+      <CourseTabs />
       <section className="dct-course-section alt">
         <div className="dct-course-shell">
           <div className="dct-course-trust-grid">
@@ -859,10 +1002,7 @@ export default function CoursePage({ course }) {
                 Trust before registration
               </span>
               <h2>Built for students who want real hiring confidence.</h2>
-              <p>
-                {course.trustCopy ||
-                  "Course outcomes, projects and interview preparation are aligned to practical automotive company expectations."}
-              </p>
+              <TrustCopy text={course.trustCopy || "Course outcomes, projects and interview preparation are aligned to practical automotive company expectations."} />
               <div className="dct-course-trust-mini-stats">
                 <div>
                   <strong>{course.trustYears || "7+"}</strong>
@@ -878,14 +1018,7 @@ export default function CoursePage({ course }) {
                 </div>
               </div>
             </div>
-            <div className="dct-course-proof-list">
-              {(course.trustProofs || []).map((item) => (
-                <div className="dct-course-proof-card" key={item.title}>
-                  <strong>{item.title}</strong>
-                  <p>{item.text}</p>
-                </div>
-              ))}
-            </div>
+            <TrustList proofs={course.trustProofs || []} />
           </div>
           <div className="dct-course-package-band">
             <div>
@@ -914,23 +1047,10 @@ export default function CoursePage({ course }) {
             highlight="design career"
             copy="The course is structured for freshers, production/quality engineers, CAD users and mechanical professionals who want practical automotive project exposure."
           />
-          <div className="dct-course-join-grid">
-            {(
-              course.whoCanJoin || [
-                "Mechanical freshers",
-                "Diploma engineers",
-                "Production/Quality switchers",
-                "CAD beginners",
-                "Career gap students",
-              ]
-            ).map((item, i) => (
-              <div className="dct-course-card" key={item}>
-                <div className="dct-course-card-icon">{i + 1}</div>
-                <h3>{item}</h3>
-                <p>Learn step-by-step with real automotive design workflow.</p>
-              </div>
-            ))}
-          </div>
+          <WhoCanJoin
+            onEnroll={handleEnroll}
+            items={course.whoCanJoin || ["Mechanical freshers", "Diploma engineers", "Production/Quality switchers", "CAD beginners", "Career gap students"]}
+          />
         </div>
       </section>
 
@@ -940,19 +1060,9 @@ export default function CoursePage({ course }) {
             eyebrow="Learning outcome"
             title="What you will be able to"
             highlight="do confidently"
+            copy={course.outcomeSub || "Every topic is connected with practical CAD and automotive interview expectations."}
           />
-          <div className="dct-course-outcome-grid">
-            {(course.outcomes || []).map((outcome) => (
-              <div className="dct-course-card" key={outcome}>
-                <div className="dct-course-card-icon">✓</div>
-                <h3>{outcome}</h3>
-                <p>
-                  {course.outcomeSub ||
-                    "Every topic is connected with practical CAD and automotive interview expectations."}
-                </p>
-              </div>
-            ))}
-          </div>
+          <SkillMeter items={course.outcomes || []} onEnroll={handleEnroll} />
         </div>
       </section>
 

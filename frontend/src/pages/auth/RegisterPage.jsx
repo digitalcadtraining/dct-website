@@ -8,7 +8,7 @@ import {
   referralApi,
 } from "../../services/api.js";
 import { Input, Button } from "../../components/ui/index.jsx";
-import AuthHero from "../../components/shared/AuthHero.jsx";
+import AuthHero, { AuthTrust } from "../../components/shared/AuthHero.jsx";
 import { motion, AnimatePresence } from "framer-motion";
 
 const REGISTRATION_FEE = 999;
@@ -368,9 +368,9 @@ export default function RegisterPage() {
       document.getElementById(`otp-${idx - 1}`)?.focus();
   };
   return (
-    <div className="min-h-screen w-screen flex">
+    <div className="min-h-screen w-screen flex dx-auth">
       <motion.div
-        className="flex-1 flex flex-col items-center justify-center px-6 sm:px-12 bg-white overflow-y-auto py-10"
+        className="dx-auth-form flex-1 flex flex-col items-center justify-center px-6 sm:px-12 bg-white overflow-y-auto py-10"
         initial={{ opacity: 0, x: -20 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.4 }}
@@ -383,6 +383,7 @@ export default function RegisterPage() {
               style={{ height: 64, width: "auto", objectFit: "contain" }}
             />
           </Link>
+          <AuthTrust />
           <AnimatePresence mode="wait">
             {step === 1 && (
               <motion.div

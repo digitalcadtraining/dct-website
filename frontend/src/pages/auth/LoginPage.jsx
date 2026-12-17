@@ -4,7 +4,7 @@ import { catiaLoginDestination } from "../../utils/catiaResume.mjs";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { authApi } from "../../services/api.js";
 import { Button } from "../../components/ui/index.jsx";
-import AuthHero from "../../components/shared/AuthHero.jsx";
+import AuthHero, { AuthTrust } from "../../components/shared/AuthHero.jsx";
 import StudentIdentityInput, { loginIdentifier } from "../../components/shared/StudentIdentityInput.jsx";
 import { motion } from "framer-motion";
 
@@ -52,26 +52,18 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen w-screen flex">
+    <div className="min-h-screen w-screen flex dx-auth">
       <motion.div
-        className="flex-1 flex flex-col items-center justify-center px-6 sm:px-12 bg-white overflow-y-auto"
+        className="dx-auth-form flex-1 flex flex-col items-center justify-center px-6 sm:px-12 bg-white overflow-y-auto"
         initial={{ opacity: 0, x: -20 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.4 }}
       >
         <div className="w-full max-w-sm">
-          <Link to="/" className="flex flex-col items-center mb-8">
-            <div
-              className="w-14 h-14 rounded-2xl flex items-center justify-center font-black text-2xl text-white mb-3 shadow-lg"
-              style={{ background: "linear-gradient(135deg, #007BBF, #003C6E)" }}
-            >
-              D
-            </div>
-            <p className="text-sm font-bold tracking-widest text-dct-dark">
-              <span className="font-black">DIGITAL</span>
-              <span className="text-dct-primary font-black">CAD</span>
-            </p>
+          <Link to="/" className="flex flex-col items-center mb-5">
+            <img src="/images/real_dct_logo.png" alt="Digital CAD Training" style={{ height: 58, width: "auto", objectFit: "contain" }} />
           </Link>
+          <AuthTrust />
 
           <h1 className="text-2xl font-bold text-dct-dark mb-1 text-center">Student Login</h1>
           <p className="text-sm text-dct-lightgray text-center mb-6">Sign in to continue learning</p>

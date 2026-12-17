@@ -65,9 +65,9 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen w-screen flex">
+    <div className="min-h-screen w-screen flex dx-auth">
       <motion.div
-        className="flex-1 flex flex-col items-center justify-center px-6 sm:px-12 bg-white overflow-y-auto"
+        className="dx-auth-form flex-1 flex flex-col items-center justify-center px-6 sm:px-12 bg-white overflow-y-auto"
         initial={{ opacity: 0, x: -20 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.4 }}
