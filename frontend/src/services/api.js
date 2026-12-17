@@ -503,6 +503,8 @@ export const prerequisiteApi = {
 };
 export const adminApi = {
   stats: () => http("/admin/stats", { role: "admin" }),
+  monthlyFinance: (month, page = 1, scope = "monthly") =>
+    http("/admin/finance/monthly?" + new URLSearchParams({ month, page: String(page), scope }), { role: "admin" }),
   applications: (status) =>
     http(`/admin/applications${toQuery({ status })}`, { role: "admin" }),
   approveApp: (id) =>

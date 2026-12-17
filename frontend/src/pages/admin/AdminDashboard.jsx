@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Users,
@@ -15,6 +15,8 @@ import AppShell from "../../components/layout/AppShell.jsx";
 import { PageWrapper } from "../../components/ui/index.jsx";
 import { adminApi } from "../../services/api.js";
 import { useNavigate } from "react-router-dom";
+
+const MonthlyFinanceReport = lazy(() => import("./MonthlyFinanceReport.jsx"));
 
 const C = {
   dark: "#1F1A17",
@@ -48,6 +50,14 @@ function StatCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, delay }}
       onClick={onClick}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={(event) => {
+        if (onClick && (event.key === "Enter" || event.key === " ")) {
+          event.preventDefault();
+          onClick();
+        }
+      }}
     >
       <div className="flex items-start justify-between mb-4">
         <div
@@ -116,6 +126,7 @@ const EmptyPanel = ({ label }) => (
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
+  const [showFinance, setShowFinance] = useState(false);
   const [stats, setStats] = useState(null),
     [pendingTutors, setPendingTutors] = useState([]),
     [openQueries, setOpenQueries] = useState([]),
@@ -185,9 +196,10 @@ export default function AdminDashboard() {
       },
       {
         icon: IndianRupee,
-        label: "Total Revenue",
+        label: "Catalog Course Value",
         value: loading ? "…" : money(s.totalRevenue),
-        sub: `${money(s.monthRevenue)} this month`,
+        sub: "Click to view monthly collections",
+        finance: true,
         color: "#10b981",
         path: null,
       },
@@ -238,10 +250,18 @@ export default function AdminDashboard() {
               key={st.label}
               {...st}
               delay={i * 0.05}
-              onClick={() => st.path && navigate(st.path)}
+              onClick={() => {
+                if (st.finance) setShowFinance((value) => !value);
+                else if (st.path) navigate(st.path);
+              }}
             />
           ))}
         </div>
+        {showFinance && (
+          <Suspense fallback={<p className="mb-6 text-sm">Opening finance report…</p>}>
+            <MonthlyFinanceReport onClose={() => setShowFinance(false)} />
+          </Suspense>
+        )}
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
           <Panel
             title="🕐 Pending Tutor Approvals"
