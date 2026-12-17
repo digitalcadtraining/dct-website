@@ -9,6 +9,7 @@ const manualRegistration = require(
 router.use(authenticate, authorize("ADMIN"));
 
 router.get("/stats", admin.getStats);
+router.get("/finance/monthly", require("../controllers/monthlyFinance.controller").monthlyFinance);
 router.get("/applications", admin.listApplications);
 router.post("/applications/:id/approve", admin.approveApplication);
 router.post("/applications/:id/reject", admin.rejectApplication);

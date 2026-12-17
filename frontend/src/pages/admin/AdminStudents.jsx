@@ -14,6 +14,7 @@ import { adminApi } from "../../services/api.js";
 import { cadToolAccessApi } from "../../services/cadToolAccessApi.js";
 import { manualRegistrationApi } from "../../services/manualRegistrationApi.js";
 import { studentMoney } from "../../utils/internationalDisplay.js";
+import { matchesStudentSearch } from "../../utils/studentSearch.mjs";
 import EditStudentProfileModal from "../../components/shared/EditStudentProfileModal.jsx";
 import StudentWhatsAppModal from "../../components/shared/StudentWhatsAppModal.jsx";
 import { normalizeAdminIndianPhone, confirmAdminInternationalPhone } from "../../components/shared/adminRegistrationPhone.mjs";
@@ -1308,9 +1309,7 @@ function BatchGroup({
 
   const matchingStudentItems = normalizedSearch
     ? batch.items.filter(({ student }) =>
-        `${student?.name || ""} ${student?.email || ""} ${student?.phone || ""}`
-          .toLowerCase()
-          .includes(normalizedSearch),
+        matchesStudentSearch(student, normalizedSearch),
       )
     : batch.items;
 
@@ -1857,13 +1856,9 @@ export default function AdminStudents() {
           return true;
         }
 
-        return (batch.items || []).some(({ student }) => {
-          const studentText = `${student?.name || ""} ${student?.email || ""} ${
-            student?.phone || ""
-          }`.toLowerCase();
-
-          return studentText.includes(query);
-        });
+        return (batch.items || []).some(({ student }) =>
+          matchesStudentSearch(student, query),
+        );
       });
     }
 
