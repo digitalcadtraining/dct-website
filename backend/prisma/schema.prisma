@@ -497,6 +497,8 @@ model PendingRegistration {
   course_id          String
   batch_id           String
   phone_verified     Boolean       @default(false)
+  whatsapp_invitation_permission Boolean @default(false)
+  whatsapp_permission_at DateTime?
   payment_status     PaymentStatus @default(PENDING)
   payment_request_id String?       @unique
   payment_id         String?
@@ -666,3 +668,4 @@ model RefreshToken {
   @@index([expires_at])
   @@map("refresh_tokens")
 }
+

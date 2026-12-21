@@ -9,7 +9,7 @@ async function inspect(db,id) {
   const [canonical]=await db.$queryRaw`SELECT public.dct_whatsapp_destination(${student.phone}::text,${student.international_profile?.country_code??null}::text,${student.international_profile?.dial_code??null}::text) AS destination`;
   const destination=canonical?.destination??null;
   const [eligibility,consents,invitations]=await Promise.all([
-    db.$queryRaw`SELECT public.dct_mission_can_activate(${id}::text) AS eligible`,
+    db.$queryRaw`SELECT public.dct_student_onboarding_can_activate(${id}::text) AS eligible`,
     db.$queryRaw`SELECT destination, consented_at, consent_source, revoked_at FROM public.dct_whatsapp_consent WHERE student_id=${id}`,
     db.$queryRaw`SELECT destination,status FROM public.dct_whatsapp_onboarding WHERE student_id=${id}`
   ]);
@@ -74,3 +74,4 @@ async function updateStudentWhatsApp(req,res,next){
   }
 }
 module.exports={getStudentWhatsApp,updateStudentWhatsApp};
+

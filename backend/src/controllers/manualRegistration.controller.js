@@ -319,10 +319,7 @@ async function createManualRegistration(req, res, next) {
       pricing.enrolled_price,
       registrationAmount,
     );
-    const invitationApplicable = registrationAmount > 0 && batch.course?.slug === "plastic-product-design";
-    if (invitationApplicable && typeof whatsapp_invitation_permission !== "boolean") {
-      return error(res, 400, "Choose whether the student has agreed to receive a WhatsApp invitation before registering.");
-    }
+    const invitationApplicable = registrationAmount > 0 && ["UPCOMING", "ACTIVE"].includes(batch.status);
     const passwordHash = await bcrypt.hash(String(password), 12);
 
     const result = await prisma.$transaction(async (tx) => {
@@ -402,7 +399,7 @@ async function createManualRegistration(req, res, next) {
       }
 
       // Permission for ONE invitation is separate from recurring update consent.
-      // A paid Plastic registration requires an explicit choice; no implied consent.
+      // An unchecked admission permission never queues a WhatsApp invitation.
       let invitationQueued = false;
       if (whatsapp_invitation_permission === true && invitationApplicable) {
         // Use the same canonical destination as the existing admin WhatsApp controls.
@@ -419,8 +416,8 @@ async function createManualRegistration(req, res, next) {
         }
         const queued = await tx.$executeRaw`
           INSERT INTO public.dct_whatsapp_onboarding
-            (student_id, destination, permission_by)
-          VALUES (${student.id}, ${canonical.destination}, ${req.user.id})
+            (student_id, destination, permission_by, permission_source)
+          VALUES (${student.id}, ${canonical.destination}, ${req.user.id}, ${"Admin verified permission for one invitation (admission registration)"})
           ON CONFLICT DO NOTHING
         `;
         if (queued !== 1) {
@@ -601,3 +598,4 @@ module.exports = {
   createManualRegistration,
   feeTracker,
 };
+
