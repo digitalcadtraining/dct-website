@@ -25,7 +25,7 @@ export default function StudentWhatsAppModal({student,onClose}){
        <div className="flex justify-between gap-3"><span>Registered number</span><strong>{data.destination||data.registered_phone||'Unavailable'}</strong></div>
        <div className="flex justify-between gap-3"><span>Country</span><strong>{data.country_code||'IN'}</strong></div>
        <div className="flex justify-between gap-3"><span>Updates</span><strong className={data.status==='ACTIVE'?'text-green-700':'text-amber-700'}>{labels[data.status]||data.status}</strong></div>
-       <div className="flex justify-between gap-3"><span>Upcoming paid batch</span><strong>{data.eligible?'Eligible':'Not eligible'}</strong></div>
+       <div className="flex justify-between gap-3"><span>Eligible paid enrollment</span><strong>{data.eligible?'Eligible':'Not eligible'}</strong></div>
        <div className="flex justify-between gap-3"><span>Invitation</span><strong>{data.invitation_status||'Not queued'}</strong></div>
        {data.consented_at&&<div className="text-xs text-gray-500">Last consent: {new Date(data.consented_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST</div>}
      </div>
@@ -40,7 +40,7 @@ export default function StudentWhatsAppModal({student,onClose}){
        {data.can_queue&&<button type="button" disabled={busy||permission!=='invitation'||!source} onClick={()=>submit('queue')} className="w-full rounded-xl border border-dct-primary px-3 py-3 font-bold text-dct-primary disabled:opacity-50">Queue One-time Invitation</button>}
      </div>}
      {data.can_deactivate&&<button type="button" disabled={busy} onClick={()=>submit('deactivate')} className="mt-3 w-full rounded-xl border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 disabled:opacity-50">Deactivate Updates / Cancel Invitation</button>}
-     <p className="mt-3 text-xs text-gray-500">Activation saves permission; eligible countdowns use the existing schedule. Queueing does not send instantly. No login, batch or payment records are changed.</p>
+     <p className="mt-3 text-xs text-gray-500">Activation saves permission; eligible onboarding messages and countdowns use their respective schedules. Queueing does not send instantly. No login, batch or payment records are changed.</p>
    </>}
    {err&&<p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{err}</p>}
    {msg&&<p role="status" className="mt-3 rounded-lg bg-green-50 p-3 text-sm text-green-700">{msg}</p>}
@@ -48,3 +48,4 @@ export default function StudentWhatsAppModal({student,onClose}){
   </section>
  </div>;
 }
+

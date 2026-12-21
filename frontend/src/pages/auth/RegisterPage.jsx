@@ -120,6 +120,7 @@ export default function RegisterPage() {
     course_id: courseIdFromUrl || "",
     batch_id: "",
     referral_code: refFromUrl.toUpperCase(),
+    whatsapp_invitation_permission: false,
   });
   const courseLocked = Boolean(slugFromUrl || courseIdFromUrl);
   useEffect(() => {
@@ -194,7 +195,7 @@ export default function RegisterPage() {
       return () => clearTimeout(t);
     }
   }, [countdown]);
-  const update = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const update = (k, v) => setForm((f) => ({ ...f, [k]: v, ...(k === "phone" ? { whatsapp_invitation_permission: false } : {}) }));
   const selectedCourse = courses.find((c) => c.id === form.course_id);
   const selectedBatch = batches.find((b) => b.id === form.batch_id);
   const isCadSoftwareTools =
@@ -336,6 +337,7 @@ export default function RegisterPage() {
         course_id: form.course_id,
         batch_id: form.batch_id,
         phone_token: phoneToken,
+        whatsapp_invitation_permission: form.whatsapp_invitation_permission === true,
         payable_amount: REGISTRATION_FEE,
         selected_course_price: payableAmount,
         discount_code: isCadSoftwareTools
@@ -497,6 +499,12 @@ export default function RegisterPage() {
                     value={form.confirm_password}
                     onChange={(e) => update("confirm_password", e.target.value)}
                   />
+                  <label className="flex items-start gap-2 text-sm text-dct-gray">
+                    <input type="checkbox" className="mt-1 shrink-0"
+                      checked={form.whatsapp_invitation_permission}
+                      onChange={(e) => update("whatsapp_invitation_permission", e.target.checked)} />
+                    <span>I agree to receive one WhatsApp invitation from DCT about training and onboarding updates. I can choose whether to receive further updates.</span>
+                  </label>
                   {err && <ErrorBox message={err} />}
                   <Button
                     fullWidth
@@ -1005,3 +1013,4 @@ function ErrorBox({ message }) {
     </div>
   );
 }
+

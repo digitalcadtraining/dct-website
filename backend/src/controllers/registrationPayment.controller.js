@@ -153,6 +153,7 @@ async function startRegistrationPayment(req, res, next) {
       course_id,
       batch_id,
       phone_token,
+      whatsapp_invitation_permission,
       selected_course_price,
       discount_code,
       referral_code,
@@ -229,6 +230,8 @@ async function startRegistrationPayment(req, res, next) {
       password_hash,
       course_id,
       batch_id,
+      whatsapp_invitation_permission: whatsapp_invitation_permission === true,
+      whatsapp_permission_at: whatsapp_invitation_permission === true ? new Date() : null,
       payment_status: "PENDING",
       enrolled_price: pricing.enrolled_price,
       original_price: pricing.original_price,
@@ -316,10 +319,38 @@ async function getExistingPaidUserForPending(pending) {
   return enrollment?.payment_status === "PAID" ? user : null;
 }
 
+// OTP-verified, explicitly opted-in online registrations only. This is outside
+// the payment transaction so an optional WhatsApp queue failure cannot undo payment.
+async function queueOnlineConsentInvitation(pending, user) {
+  if (pending.whatsapp_invitation_permission !== true || !pending.whatsapp_permission_at ||
+      !user || user.role !== ROLES.STUDENT ||
+      user.phone !== pending.phone || user.email !== pending.email) return;
+  try {
+    await prisma.$executeRaw`
+      INSERT INTO public.dct_whatsapp_onboarding
+        (student_id, destination, permission_by, permission_source, permission_at)
+      SELECT u.id, public.dct_whatsapp_destination(u.phone,p.country_code,p.dial_code),
+        u.id, 'Student verified online registration', ${pending.whatsapp_permission_at}
+      FROM public.users u
+      LEFT JOIN public.student_international_profiles p ON p.student_id=u.id
+      WHERE u.id=${user.id} AND u.role='STUDENT' AND u.is_active
+        AND public.dct_whatsapp_destination(u.phone,p.country_code,p.dial_code) IS NOT NULL
+        AND EXISTS(SELECT 1 FROM public.enrollments e WHERE e.student_id=u.id AND e.batch_id=${pending.batch_id} AND e.payment_status='PAID')
+        AND NOT EXISTS(SELECT 1 FROM public.dct_whatsapp_consent w WHERE w.student_id=u.id)
+      ON CONFLICT DO NOTHING
+    `;
+  } catch {
+    // No phone numbers, secrets or payment payloads in logs. Duplicate payment
+    // verification may safely attempt the insert again (unique queue constraint).
+    console.warn("DCT online consent invitation queue failed; review paid registration");
+  }
+}
+
 async function finalizePaidRegistration(pending, paymentRequestId, paymentId, rawResponse, res) {
   if (pending.payment_status === "PAID") {
     const existingUser = await getExistingPaidUserForPending(pending);
     if (existingUser) {
+      await queueOnlineConsentInvitation(pending, existingUser);
       const tokens = await generateTokens(existingUser);
       setStudentRefreshCookie(res, tokens.refreshToken);
       return { user: existingUser, access_token: tokens.accessToken, already_created: true };
@@ -497,6 +528,7 @@ if (remainingAmount > 0) {
     return { user, batch_name: batch.name, course_name: batch.course.name };
   });
 
+  await queueOnlineConsentInvitation(pending, result.user);
   const tokens = await generateTokens(result.user);
   setStudentRefreshCookie(res, tokens.refreshToken);
   return { ...result, access_token: tokens.accessToken };
@@ -557,3 +589,4 @@ async function instamojoWebhook(req, res, next) {
 }
 
 module.exports = { startRegistrationPayment, verifyRegistrationPayment, instamojoWebhook };
+
