@@ -1293,7 +1293,11 @@ export default function CoursePage({ course }) {
       <div className="dct-course-bottom-cta">
         <div>
           <strong>{course.name}</strong>
-          <span>New Batch Starts: {displayBatchStartText}</span>
+          <span>
+            {nearestBatch?.start_date
+              ? `${new Date(nearestBatch.start_date) < now ? "Batch Started" : "New Batch Starts"}: ${displayBatchStartText}`
+              : displayBatchStartText}
+          </span>
         </div>
         <button
           className="dct-course-btn primary"
