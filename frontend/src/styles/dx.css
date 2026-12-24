@@ -42,6 +42,7 @@
 /* tilt */
 .dx-tilt{position:relative;overflow:hidden;transition:transform .35s var(--dx-ease),box-shadow .35s;will-change:transform}.dx-tilt:before{content:"";position:absolute;inset:0;background:radial-gradient(420px circle at var(--mx,50%) var(--my,50%),rgba(13,146,219,.16),transparent 45%);opacity:0;transition:opacity .3s;pointer-events:none;z-index:2}.dx-tilt:hover:before{opacity:1}
 /* courses */
+.dx-course-controls{display:none}
 .dx-trust-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:44px}.dx-trust-strip>div>div{background:#fff;border:1px solid var(--dx-line);border-radius:18px;padding:18px 20px;box-shadow:0 8px 26px rgba(2,73,129,.06);height:100%}.dx-trust-strip strong{display:block;font-size:1.25rem;font-weight:900;color:var(--dx-deep)}.dx-trust-strip span{font-size:.84rem;color:var(--dx-mu)}
 .dx-grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:22px}.dx-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
 .dx-course{background:#fff;border-radius:var(--dx-r);border:1px solid var(--dx-line);box-shadow:0 14px 40px rgba(2,73,129,.1);height:100%;display:flex;flex-direction:column}.dx-course:hover{box-shadow:0 30px 70px rgba(2,73,129,.22)}
@@ -126,7 +127,16 @@
 @media(max-width:860px){
  .dx-sec{padding:50px 0}.dx-head{margin-bottom:26px}.dx-head p{font-size:.88rem}
  .dx-trust-strip{grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:26px}.dx-trust-strip>div>div{padding:12px 14px;border-radius:14px}.dx-trust-strip strong{font-size:.92rem}.dx-trust-strip span{font-size:.7rem}
- .dx-snap{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:14px;margin:0 -4vw;padding:6px 4vw 20px;scrollbar-width:none}.dx-snap::-webkit-scrollbar{display:none}.dx-snap>*{flex:0 0 80%;scroll-snap-align:center}
+ /* Keep the mobile rails horizontal without trapping vertical page gestures. */
+ .dx-snap{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:none;align-items:flex-start;gap:14px;margin:0 -4vw;padding:6px 4vw 20px;scrollbar-width:none}
+ .dx-snap::-webkit-scrollbar{display:none}.dx-snap>*{flex:0 0 86%;min-width:0;scroll-snap-align:none}
+ .dx-snap .dx-course{height:auto}
+ .dx-course-controls{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 8px;color:var(--dx-mu);font-size:.8rem;font-weight:700}
+ .dx-course-controls>div{display:flex;gap:8px}
+ .dx-course-controls button{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;border:1px solid var(--dx-line);background:#fff;color:var(--dx-deep);cursor:pointer}
+ .dx-course-controls button:focus-visible{outline:2px solid var(--dx-blue);outline-offset:2px}
+ .dx-snap,.dx-stories{overscroll-behavior-x:contain;overscroll-behavior-y:auto;scroll-snap-type:none}
+ .dx-snap,.dx-snap *,.dx-stories,.dx-stories *{touch-action:pan-y pinch-zoom}
  .dx-g2{grid-template-columns:repeat(2,1fr)!important;gap:10px}.dx-g2 .dx-tcard{padding:16px}.dx-g2 .dx-tcard .ico{width:40px;height:40px;border-radius:12px;margin-bottom:10px}.dx-g2 .dx-tcard .cnt{font-size:1.5rem}.dx-g2 .dx-tcard h3{font-size:.84rem}.dx-g2 .dx-tcard p{font-size:.72rem;display:none}
  .dx-dash>div:first-child{display:none}.dx-dash{gap:0}
  .dx-mentor{padding:18px;border-radius:20px}.dx-mentor .l{gap:12px}.dx-mentor .av{width:52px;height:52px;font-size:1.1rem}.dx-mentor h3{font-size:1.05rem}.dx-mentor p{font-size:.78rem}.dx-mentor .b{width:100%;justify-content:center}
@@ -137,4 +147,22 @@
  .dx-cta{padding:22px;border-radius:22px}.dx-cta .dx-btn{width:100%}.dx-cta h3{font-size:1.05rem}
  .dx-footer{padding-top:44px}.dx-fbrand img{width:54px;height:54px}.dx-fbrand h3{font-size:1.1rem}
  .dx-mbar a{font-size:.82rem;padding:11px}
+}
+
+
+
+/* Smaller phones: keep every detail and CTA, but avoid a viewport-tall card. */
+@media(max-width:640px){
+ .dx-snap .dx-course-img{aspect-ratio:16/8.5;max-height:150px}
+ .dx-snap .dx-course-body{padding:15px;line-height:1.45}
+ .dx-snap .dx-course-body h3{margin:6px 0}
+ .dx-snap .dx-rate{margin:10px 0;gap:6px}
+ .dx-snap .dx-inc{padding-top:9px;margin-bottom:6px}
+ .dx-snap .dx-course-body ul{gap:6px;margin-bottom:12px}
+ .dx-snap .dx-btn{padding:11px 12px}
+}
+@media(hover:none),(pointer:coarse){
+ .dx-snap .dx-tilt{transform:none!important;will-change:auto}
+ .dx-snap .dx-tilt:before{display:none}
+ .dx-snap .dx-course:hover .dx-course-img img{transform:none}
 }

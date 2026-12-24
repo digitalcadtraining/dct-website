@@ -5,6 +5,7 @@ import { ArrowRight, Check, ChevronLeft, ChevronRight, Instagram, Linkedin, Menu
 import { useAuth } from "../context/AuthContext.jsx";
 import Hero360 from "../components/dx/Hero360.jsx";
 import { CountUp, Reveal, SectionHead, Tilt } from "../components/dx/ui.jsx";
+import { createHorizontalTouchRail } from "../utils/horizontalTouchRail.mjs";
 import {
   heroWords, courseTrust, homeCourses, dash, trustCards, stories, companyRow1, companyRow2,
   testimonials, roadmap, roadStats,
@@ -97,7 +98,22 @@ function Nav({ user, dashLink }) {
   );
 }
 
+function useTouchRailHandlers() {
+  const handlers = useRef(null);
+  if (!handlers.current) handlers.current = createHorizontalTouchRail();
+  return handlers.current;
+}
+
 function Courses({ goDemo }) {
+  const rail = useRef(null);
+  const touchHandlers = useTouchRailHandlers();
+  const slide = (direction) => {
+    const el = rail.current;
+    if (!el) return;
+    const gap = parseFloat(window.getComputedStyle(el).columnGap) || 0;
+    const step = (el.firstElementChild?.clientWidth || el.clientWidth) + gap;
+    el.scrollBy({ left: direction * step, behavior: "smooth" });
+  };
   return (
     <section className="dx-sec" id="courses">
       <div className="dx-wrap">
@@ -108,7 +124,14 @@ function Courses({ goDemo }) {
             <Reveal key={a} delay={k * 0.07}><div><strong>{a}</strong><span>{b}</span></div></Reveal>
           ))}
         </div>
-        <div className="dx-grid4 dx-snap">
+        <div className="dx-course-controls" aria-label="Browse courses">
+          <span>Browse courses</span>
+          <div>
+            <button type="button" aria-label="Previous course" onClick={() => slide(-1)}><ChevronLeft size={20} /></button>
+            <button type="button" aria-label="Next course" onClick={() => slide(1)}><ChevronRight size={20} /></button>
+          </div>
+        </div>
+        <div className="dx-grid4 dx-snap" ref={rail} {...touchHandlers}>
           {homeCourses.map((c, k) => (
             <Reveal key={c.slug} delay={k * 0.08}>
               <Tilt className="dx-course">
@@ -247,6 +270,7 @@ function Trust() {
 
 function Stories() {
   const ref = useRef(null);
+  const touchHandlers = useTouchRailHandlers();
   const slide = (d) => ref.current?.scrollBy({ left: d * 380, behavior: "smooth" });
   const WHITE_LOGOS = ["capgemini.svg", "tata-motors.svg", "segula.png", "shardamotors.png"];
   const logos = (row) => [...row, ...row].map((f, i) => <div key={i} className={`lg ${WHITE_LOGOS.includes(f) ? "inv" : ""}`}><img src={`/images/company/${f}`} alt="Company logo" loading="lazy" /></div>);
@@ -260,7 +284,7 @@ function Stories() {
       <div className="dx-mq"><div className="track r">{logos(companyRow1)}</div></div>
       <div className="dx-mq"><div className="track l">{logos(companyRow2)}</div></div>
       <div className="dx-wrap"><div className="dx-slide-ctl dark"><button type="button" onClick={() => slide(-1)} aria-label="Previous"><ChevronLeft /></button><button type="button" onClick={() => slide(1)} aria-label="Next"><ChevronRight /></button></div></div>
-      <div className="dx-stories" ref={ref}>
+      <div className="dx-stories" ref={ref} {...touchHandlers}>
         {testimonials.map((t) => (
           <article key={t.name + t.company} className="dx-story">
             <div className="head">
@@ -368,3 +392,4 @@ export default function HomePage() {
     </div>
   );
 }
+
